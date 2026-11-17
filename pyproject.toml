@@ -1,0 +1,18 @@
+[project]
+name = "paiyipai-wuhan"
+version = "0.1.0"
+description = "拍一拍武汉 · 汉小豚 — SAIG S01 武汉数命 SPU 城市 AI 接待员"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "openai>=1.50",
+  "python-multipart>=0.0.9",
+  "pypinyin>=0.55.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

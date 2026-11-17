@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3f8fe0">
+<title>拍一拍武汉 · 汉小豚</title>
+<style>
+  :root{
+    --bg:#f3f7fb; --panel:#ffffff; --ink:#15233b; --muted:#6b7a90; --line:#e3eaf2;
+    --blue:#3f8fe0; --blue-d:#2a6fc0; --blue-l:#e6f1fc; --gold:#f2b63c; --gold-l:#fff6e3; --green:#2f9e6b;
+    --user:#2a6fc0; --radius:16px; --shadow:0 6px 24px rgba(21,35,59,.08);
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --bg:#0f1621; --panel:#182234; --ink:#e8eef7; --muted:#95a4ba; --line:#263349;
+    --blue-l:#1d3250; --gold-l:#3a2f17; --shadow:0 6px 24px rgba(0,0,0,.35);
+  }}
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+  .app{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:0 14px}
+  header{display:flex;align-items:center;gap:12px;padding:12px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+  header img{width:46px;height:46px;border-radius:50%;background:#fff;object-fit:cover;box-shadow:var(--shadow)}
+  header h1{font-size:17px;margin:0;line-height:1.2} header .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  header > div:nth-child(2){min-width:0} @media (max-width:420px){ header .sub{display:none} }
+  header .sp{flex:1}
+  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer;white-space:nowrap;flex:none}
+  .btn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .stamps{display:flex;align-items:center;gap:6px;padding:4px 0 8px;font-size:12px;color:var(--muted);overflow-x:auto}
+  .stamps .s{width:26px;height:26px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+  .stamps .s.on{border:2px solid var(--gold);background:var(--gold-l)}
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
+  .big{border:0;border-radius:18px;padding:18px 12px;color:#fff;font-size:17px;font-weight:700;cursor:pointer;text-align:left;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .big small{display:block;font-weight:400;font-size:12px;opacity:.9;margin-top:4px}
+  .big.cam{background:linear-gradient(135deg,#3f8fe0,#2a6fc0)} .big.trip{background:linear-gradient(135deg,#f2b63c,#e0922a)}
+  .big input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .tripbox{display:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .tripbox.show{display:block}
+  .tripbox textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;background:var(--bg);color:var(--ink);resize:none}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+  .chip:hover{border-color:var(--blue)}
+  .row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
+  .primary{border:0;background:var(--blue);color:#fff;border-radius:10px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .primary:disabled{opacity:.5}
+  #feed{flex:1;display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .card .ph{display:flex;gap:10px;padding:10px 12px 0;align-items:center}
+  .card .ph img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+  .card .ph .t{font-size:12px;color:var(--muted)}
+  .card .body{padding:10px 12px 12px}
+  .card h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--blue-l);color:var(--blue-d);font-weight:600}
+  .tag.gold{background:var(--gold-l);color:#8a5a00}
+  .intro{margin:4px 0 8px}
+  .facts{font-size:13px;color:var(--muted);display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+  .facts b{color:var(--ink);font-weight:500}
+  .sec{margin-top:10px;font-size:13.5px}
+  .sec h4{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+  .spot{background:var(--gold-l);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
+  .cap{background:var(--blue-l);border-radius:8px;padding:8px 10px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+  .cap span{flex:1}
+  .mini{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--ink)}
+  .src{font-size:11.5px;color:var(--muted);margin-top:8px}
+  .ask{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .loading{color:var(--muted);font-size:13px;padding:12px}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue);margin-right:4px;animation:blink .9s infinite}
+  @keyframes blink{50%{opacity:.15}}
+  /* 行程单 */
+  .it .th{background:var(--gold);color:#3a2a00;padding:10px 14px;font-weight:700}
+  .it .th small{display:block;font-weight:400;font-size:12px;opacity:.85}
+  .it .sum{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+  .it .day{padding:10px 14px;border-bottom:1px solid var(--line)}
+  .it .day h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+  .it .wx{font-size:12px;color:var(--muted);font-weight:400}
+  .stop{display:grid;grid-template-columns:76px 1fr;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+  .stop:last-of-type{border-bottom:0}
+  .stop .tm{font-variant-numeric:tabular-nums;color:var(--blue-d);font-weight:600;font-size:13px}
+  .stop .why{display:block;color:var(--muted);font-size:12px}
+  .stop .meta{display:block;color:var(--muted);font-size:12px}
+  .acc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .acc div{background:var(--bg);border-radius:8px;padding:6px 10px;font-size:12.5px}
+  .acc b{display:block;font-size:12px;color:var(--muted);font-weight:600}
+  .dec{background:var(--blue-l);padding:10px 14px}
+  .dec p{margin:0 0 6px;font-weight:600;font-size:14px}
+  .notes{padding:8px 14px;font-size:12px;color:var(--muted)}
+  /* 对话 */
+  .chatwrap{border-top:1px solid var(--line);padding-top:8px}
+  .msg{display:flex;gap:8px;margin:8px 0;align-items:flex-end}
+  .msg.user{flex-direction:row-reverse}
+  .msg .av{width:30px;height:30px;border-radius:50%;flex:none;background:#fff;object-fit:cover}
+  .bubble{max-width:84%;padding:10px 13px;border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word;font-size:14px}
+  .msg.user .bubble{background:var(--user);color:#fff;border-color:transparent;border-bottom-right-radius:4px}
+  .bubble h3{font-size:14.5px;margin:6px 0 3px} .bubble ul,.bubble ol{margin:3px 0 3px 18px;padding:0} .bubble p{margin:0 0 5px} .bubble p:last-child{margin:0}
+  .bubble hr{border:0;border-top:1px solid var(--line);margin:6px 0} .bubble blockquote{margin:5px 0;padding:5px 9px;border-left:3px solid var(--gold);background:var(--gold-l);border-radius:6px}
+  .bubble table{border-collapse:collapse;margin:5px 0;font-size:13px} .bubble th,.bubble td{border:1px solid var(--line);padding:3px 7px} .bubble th{background:var(--blue-l)} .bubble code{background:var(--blue-l);padding:0 4px;border-radius:4px}
+  .typing{display:inline-block;width:7px;height:13px;background:var(--blue);border-radius:2px;animation:blink .9s infinite;vertical-align:-2px}
+  form.chat{display:flex;gap:8px;padding:8px 0 12px;position:sticky;bottom:0;background:var(--bg)}
+  form.chat textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 13px;font:inherit;background:var(--panel);color:var(--ink);max-height:120px}
+  form.chat textarea:focus{outline:2px solid var(--blue)}
+  .foot{color:var(--muted);font-size:11px;text-align:center;padding-bottom:10px}
+  /* 关于我 */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+  .modal.show{display:flex}
+  .sheet{background:var(--panel);width:100%;max-width:720px;max-height:88dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 18px 24px}
+  .sheet h2{margin:0 0 4px;font-size:18px} .sheet h3{margin:14px 0 4px;font-size:15px}
+  .sheet .f{font-size:22px;font-weight:700;color:var(--blue-d);margin:4px 0}
+  .sheet ul{margin:4px 0 0 18px;padding:0;font-size:13.5px} .sheet li{margin:3px 0}
+  .pill{display:inline-block;background:var(--gold-l);border-radius:999px;padding:2px 10px;font-size:12.5px;margin:2px 4px 2px 0}
+  .close{float:right}
+  .err{color:#c0392b;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <img src="/static/avatar.png" alt="汉小豚">
+    <div><h1>拍一拍武汉 · 汉小豚</h1><div class="sub">武汉数命 SPU 城市 AI 接待员 · 中文 / English / 日本語</div></div>
+    <div class="sp"></div>
+    <button class="btn" id="voiceBtn" title="语音播报">🔈</button>
+    <button class="btn" id="aboutBtn">关于我</button>
+  </header>
+
+  <div class="stamps" id="stamps"></div>
+
+  <div class="hero">
+    <button class="big cam">📷 拍一拍<small>拍景点、文物、一碗吃的、菜单</small><input type="file" accept="image/*" capture="environment" id="file"></button>
+    <button class="big trip" id="tripBtn">🗺️ 排行程<small>说一句，给你一张确定的行程单</small></button>
+  </div>
+  <div class="tripbox" id="tripbox">
+    <textarea id="tripText" rows="2" placeholder="例如：下周末两天带孩子，想去黄鹤楼"></textarea>
+    <div class="chips" id="chips">
+      <span class="chip">下周末两天带孩子，想去黄鹤楼</span>
+      <span class="chip">国庆三天，喜欢博物馆和美食</span>
+      <span class="chip">明天一天，第一次来武汉</span>
+      <span class="chip">12月中旬三天，情侣，想拍照</span>
+    </div>
+    <div class="row"><button class="primary" id="tripGo">生成行程单</button></div>
+  </div>
+
+  <div id="feed">
+    <div class="card"><div class="body">
+      <h3>你好，我是汉小豚 🐬</h3>
+      <div class="intro">一只住在长江里的小江豚，现在是武汉数命 SPU 社区的城市接待员。到了武汉，举起手机拍一拍，我告诉你这是什么、怎么拍、吃什么；还没出发，告诉我几天几个人，我给你一张能照着走的行程单。</div>
+      <div class="chips">
+        <span class="chip q">介绍一下武汉</span><span class="chip q">数命 SPU 社区是什么？</span><span class="chip q">SAIG 大赛怎么报名？</span><span class="chip q">What should I eat in Wuhan?</span>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="chatwrap" id="chat"></div>
+  <form class="chat" id="form">
+    <textarea id="input" rows="1" placeholder="也可以直接问我…（Enter 发送）"></textarea>
+    <button class="primary" id="send">发送</button>
+  </form>
+  <div class="foot">知识来源：SAIG S01 官方素材包（《2026 武汉旅游产品手册》《武汉概览》《数命 SPU 社区说明》等）。票价与开放时间以官方当日公告为准。</div>
+</div>
+
+<div class="modal" id="about"><div class="sheet" id="aboutBody"></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const feed = $('#feed'), chat = $('#chat'), form = $('#form'), input = $('#input'), sendBtn = $('#send');
+let history = []; let busy = false; let voiceOn = false;
+try { voiceOn = localStorage.getItem('voice') === '1'; } catch(e) {}
+$('#voiceBtn').classList.toggle('on', voiceOn);
+
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function el(html){ const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
+function scrollTo(node){ setTimeout(() => node.scrollIntoView({behavior:'smooth', block:'start'}), 50); }
+
+/* ---------- 盖章 ---------- */
+const STAMP_SET = [['huanghelougongyuan','黄鹤楼'],['hubeishengbowuguan','省博'],['wuhanchangjiangdaqiao','大桥'],['jianghanguanbowuguan','江汉关'],['donghufengjingqu','东湖'],['tanhualinlishiwenhuajieq','昙华林'],['hankoujiangtan','江滩'],['jianghanlubuxingjie','江汉路'],['lihuangpilubuxingjie','黎黄陂路'],['chuhehanjie','汉街'],['zhiminli','智民里'],['saig','SAIG']];
+function stamps(){ try { return JSON.parse(localStorage.getItem('stamps') || '[]'); } catch(e){ return []; } }
+function renderStamps(){
+  const got = stamps();
+  $('#stamps').innerHTML = `<span>打卡 ${got.length}/${STAMP_SET.length}</span>` + STAMP_SET.map(([id, name]) => `<span class="s ${got.includes(id) ? 'on' : ''}" title="${name}">${got.includes(id) ? '🐬' : ''}</span>`).join('');
+}
+function earn(id){ if (!id) return; const got = stamps(); if (!got.includes(id)){ got.push(id); try{ localStorage.setItem('stamps', JSON.stringify(got)); }catch(e){} renderStamps(); } }
+renderStamps();
+
+/* ---------- 拍一拍 ---------- */
+let lastFile = null;
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) see(f); e.target.value = ''; });
+async function see(file, hint = '', replace = null){
+  lastFile = file;
+  const url = URL.createObjectURL(file);
+  const card = replace || el(`<div class="card"></div>`);
+  card.innerHTML = `<div class="ph"><img src="${url}"><div class="t">汉小豚在看…</div></div><div class="loading"><span class="dot"></span>识别中，再对照手册查资料</div>`;
+  if (!replace){ feed.appendChild(card); scrollTo(card); }
+  const fd = new FormData(); fd.append('image', file, file.name || 'photo.jpg'); if (hint) fd.append('hint', hint);
+  try{
+    const r = await fetch('/api/see', {method:'POST', body: fd});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    renderSee(card, await r.json(), url, file);
+  }catch(err){ card.querySelector('.loading').innerHTML = `<span class="err">识别失败：${esc(err.message)}</span>`; }
+}
+function renderSee(card, d, url, file){
+  const seen = d.seen ? `${esc(d.seen.type)}${d.seen.candidates && d.seen.candidates[0] ? ' · 看到：' + esc(d.seen.candidates[0][0]) : ''}` : '';
+  let h = `<div class="ph"><img src="${url}"><div class="t">${seen}</div></div><div class="body">`;
+  if (d.kind === 'unknown'){
+    h += `<h3>🤔 没认出来</h3><div class="intro">${esc(d.message)}</div><div class="ask"><input class="chip" id="tell" placeholder="告诉我这是哪里" style="min-width:160px"><button class="mini" id="tellGo">告诉它</button></div></div>`;
+    card.innerHTML = h; card.querySelector('#tellGo').onclick = () => see(file, card.querySelector('#tell').value, card); return;
+  }
+  if (d.kind === 'ask'){
+    h += `<h3>🤔 ${esc(d.question)}</h3><div class="ask">${d.options.map(o => `<button class="mini opt">${esc(o)}</button>`).join('')}</div></div>`;
+    card.innerHTML = h; card.querySelectorAll('.opt').forEach(b => b.onclick = () => see(file, '这是' + b.textContent, card)); return;
+  }
+  const typeName = {landmark:'景点', relic:'文物', food:'美食', menu:'菜单', poster:'海报'}[d.type] || d.type;
+  h += `<h3>${esc(d.name)} <span class="tag">${typeName}</span>${d.confidence ? `<span class="tag gold">${Math.round(d.confidence*100)}%</span>` : ''}</h3>`;
+  if (d.intro) h += `<div class="intro">${esc(d.intro)}</div>`;
+  if (d.type === 'menu' && d.menu_lines) h += `<div class="sec"><h4>菜单上读到</h4>${d.menu_lines.map(esc).join('<br>')}</div>`;
+  const f = d.facts || {}; const rows = [['地址', f.address], ['票价', f.ticket], ['开放', f.hours], ['地铁', f.metro]].filter(x => x[1]);
+  if (rows.length) h += `<div class="facts">${rows.map(([k, v]) => `<b>${k}</b><span>${esc(v)}</span>`).join('')}</div>`;
+  if (d.spots && d.spots.length) h += `<div class="sec"><h4>📸 这里怎么拍</h4>${d.spots.map(s => `<div class="spot">${esc(s.angle)}${s.time ? ' · ' + esc(s.time) : ''}${s.source_page ? ` <span class="src">（手册 p.${s.source_page}）</span>` : ''}</div>`).join('')}</div>`;
+  if (d.tips_hint) h += `<div class="sec"><h4>📷 这张照片</h4><div class="spot">${esc(d.tips_hint)}</div></div>`;
+  if (d.caption) h += `<div class="sec"><h4>朋友圈文案</h4><div class="cap"><span>${esc(d.caption)}</span><button class="mini copy">复制</button></div></div>`;
+  if (d.related && d.related.length) h += `<div class="sec"><h4>顺路还能去</h4><div class="chips">${d.related.map(r => `<span class="chip q">${esc(r)}怎么样？</span>`).join('')}</div></div>`;
+  if (d.type === 'poster') h += `<div class="sec"><div class="chips"><span class="chip q">${d.topic === 'saig' ? 'SAIG 大赛怎么报名？' : '数命 SPU 社区怎么参与？'}</span><span class="chip about">关于我</span></div></div>`;
+  if (d.source_pages && d.source_pages.length) h += `<div class="src">出处：《2026 武汉旅游产品手册》p.${d.source_pages.join(', ')}</div>`;
+  if (d.warnings) h += `<div class="src">${d.warnings.map(esc).join('；')}</div>`;
+  h += '</div>';
+  card.innerHTML = h;
+  const cp = card.querySelector('.copy'); if (cp) cp.onclick = () => { navigator.clipboard?.writeText(d.caption); cp.textContent = '已复制'; };
+  if (d.stamp && d.stamp.earned) earn(d.stamp.id);
+  speak((d.name || '') + '。' + (d.intro || ''));
+}
+
+/* ---------- 行程单 ---------- */
+$('#tripBtn').onclick = () => { $('#tripbox').classList.toggle('show'); $('#tripText').focus(); };
+$('#chips').addEventListener('click', e => { if (e.target.classList.contains('chip')) $('#tripText').value = e.target.textContent; });
+$('#tripGo').onclick = () => itinerary($('#tripText').value);
+async function itinerary(text, replace = null){
+  if (!text.trim()) return;
+  const card = replace || el(`<div class="card it"></div>`);
+  card.innerHTML = `<div class="th">🗺️ 行程单<small>${esc(text)}</small></div><div class="loading"><span class="dot"></span>解析日期、查天气、排闭馆、算账…</div>`;
+  if (!replace){ feed.appendChild(card); scrollTo(card); }
+  try{
+    const r = await fetch('/api/itinerary', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    renderItinerary(card, await r.json(), text);
+  }catch(err){ card.querySelector('.loading').innerHTML = `<span class="err">生成失败：${esc(err.message)}</span>`; }
+}
+function renderItinerary(card, d, text){
+  const p = d.params;
+  let h = `<div class="th">🗺️ 武汉 ${p.days} 日行程单 · ${esc(p.start)} 出发<small>${[p.party, (p.interests||[]).filter(x => x !== p.party).join('·'), p.people > 1 ? p.people + ' 人' : '', {relaxed:'慢节奏', normal:'正常节奏', packed:'紧凑'}[p.pace]].filter(Boolean).join(' · ')}</small></div>`;
+  if (d.summary) h += `<div class="sum">${md(d.summary)}</div>`;
+  d.days.forEach((day, i) => {
+    const w = d.weather[i];
+    h += `<div class="day"><h4><span>Day ${i+1} · ${esc(day.weekday)} ${esc(day.date)} · ${esc(day.area)}</span>${w ? `<span class="wx">${esc(w.code)} ${w.min}–${w.max}℃ · 降水 ${w.rain_prob}%${w.source === 'climate' ? '（气候估计）' : ''}</span>` : ''}</h4>`;
+    const foodRow = day.food && day.food.length ? `<div class="stop"><span class="tm">${day.food[0].when}</span><span>🍜 <b>${esc(day.food[0].name)}</b><span class="why">${esc(day.food[0].summary || '')}</span></span></div>` : '';
+    let foodDone = false;
+    day.stops.forEach(s => {
+      if (foodRow && !foodDone && s.name === day.food[0].before){ h += foodRow; foodDone = true; }
+      const meta = [s.ticket && '票价 ' + s.ticket.split('（')[0], s.hours && '开放 ' + s.hours.split('（')[0], s.metro].filter(Boolean).join(' · ');
+      h += `<div class="stop"><span class="tm">${s.start}–${s.end}</span><span><b>${esc(s.name)}</b><span class="why">因为：${esc(s.reason)}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${s.transit_next ? `<span class="meta">↓ ${esc(s.transit_next)}</span>` : ''}</span></div>`;
+    });
+    if (foodRow && !foodDone) h += foodRow;
+    const t = day.time_account, c = day.cost_account;
+    h += `<div class="acc"><div><b>时间账</b>游览 ${t.visit}h + 交通 ${t.transit}h + 吃饭 ${t.meal}h + 缓冲 ${t.buffer}h = <b style="display:inline;color:var(--ink)">${t.total}h</b> / 预算 ${t.budget}h</div>
+          <div><b>费用账（${c.people} 人）</b>门票 ${c.tickets} 元 + 交通约 ${c.transit} 元 + 餐饮 ${c.meal_range} 元 = <b style="display:inline;color:var(--ink)">${c.total_range} 元</b></div></div>`;
+    if (day.trimmed && day.trimmed.length) h += `<div class="src">时间账超预算，砍掉了：${day.trimmed.map(esc).join('、')}</div>`;
+    if (day.closed_avoided && day.closed_avoided.length) h += `<div class="src">当天闭馆已避开：${day.closed_avoided.map(esc).join('、')}</div>`;
+    h += '</div>';
+  });
+  if (d.decision) h += `<div class="dec"><p>还差一个决定：${esc(d.decision.question)}</p><div class="ask">${d.decision.options.map(o => `<button class="mini dec-opt" data-e="${esc(o.effect)}">${esc(o.label)}</button>`).join('')}</div></div>`;
+  if (d.notes && d.notes.length) h += `<div class="notes">${d.notes.map(esc).join('<br>')}</div>`;
+  card.innerHTML = h;
+  card.querySelectorAll('.dec-opt').forEach(b => b.onclick = () => itinerary(text + '。' + b.dataset.e, card));
+  speak(d.summary || '');
+}
+
+/* ---------- 关于我 ---------- */
+$('#aboutBtn').onclick = openAbout;
+document.addEventListener('click', e => { if (e.target.classList.contains('about')) openAbout(); });
+async function openAbout(){
+  const a = await (await fetch('/api/about')).json();
+  $('#aboutBody').innerHTML = `<button class="btn close" id="closeAbout">关闭</button><h2>${esc(a.product)} · ${esc(a.name)}</h2><div class="sub">${esc(a.tagline)}</div>
+    <h3>${esc(a.spu.title)}</h3><div class="f">${esc(a.spu.formula)}</div><div>${a.spu.abilities.map(x => `<span class="pill">${esc(x)}</span>`).join('')}</div><p style="font-size:13.5px">${esc(a.spu.text)}</p>
+    <h3>${esc(a.saig.title)}</h3><div class="f" style="font-size:16px">“${esc(a.saig.slogan)}”</div><ul>${a.saig.facts.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="src">官网 ${esc(a.saig.url)}</div>
+    <h3>${esc(a.community.title)}</h3><div>${a.community.places.map(x => `<span class="pill">${esc(x)}</span>`).join('')} <span class="src">${esc(a.community.area)}</span></div><p style="font-size:13.5px">${esc(a.community.text)}</p>
+    <h3>我是怎么被做出来的</h3><p style="font-size:13.5px">${esc(a.how_built)}</p><div class="src">资料来源：${a.sources.map(esc).join('、')}</div>`;
+  $('#about').classList.add('show');
+  $('#closeAbout').onclick = () => $('#about').classList.remove('show');
+}
+$('#about').addEventListener('click', e => { if (e.target.id === 'about') $('#about').classList.remove('show'); });
+
+/* ---------- 对话（保留） ---------- */
+function md(src){
+  const lines = src.split('\n'); let out = '', list = null, table = null;
+  const closeList = () => { if (list){ out += `</${list}>`; list = null; } };
+  const closeTable = () => { if (table){ out += '</table>'; table = null; } };
+  for (let raw of lines){
+    let l = raw.trimEnd(); let m;
+    if (/^\s*\|/.test(l)){ closeList(); if (/^\s*\|?\s*:?-{2,}/.test(l)) continue;
+      const cells = l.trim().replace(/^\||\|$/g,'').split('|').map(c => inline(c.trim()));
+      if (!table){ table = 'th'; out += '<table><tr>' + cells.map(c => `<th>${c}</th>`).join('') + '</tr>'; } else out += '<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
+      continue; }
+    closeTable();
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)){ closeList(); out += '<hr>'; continue; }
+    if ((m = l.match(/^\s*>\s?(.*)/))){ closeList(); out += `<blockquote>${inline(m[1])}</blockquote>`; continue; }
+    if ((m = l.match(/^#{1,4}\s+(.*)/))){ closeList(); out += `<h3>${inline(m[1])}</h3>`; continue; }
+    if ((m = l.match(/^\s*[-*•]\s+(.*)/))){ if (list !== 'ul'){ closeList(); out += '<ul>'; list = 'ul'; } out += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = l.match(/^\s*\d+[.、)]\s*(.*)/))){ if (list !== 'ol'){ closeList(); out += '<ol>'; list = 'ol'; } out += `<li>${inline(m[1])}</li>`; continue; }
+    closeList(); if (l.trim() === '') continue; out += `<p>${inline(l)}</p>`;
+  }
+  closeList(); closeTable(); return out;
+}
+function inline(s){ return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>'); }
+function addMsg(role, html){
+  const d = el(`<div class="msg ${role}">${role === 'bot' ? '<img class="av" src="/static/avatar.png" alt="">' : ''}<div class="bubble">${html}</div></div>`);
+  chat.appendChild(d); scrollTo(d); return d.querySelector('.bubble');
+}
+function speak(text){
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  const clean = String(text).replace(/[#*`>\-|]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!clean) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(clean.slice(0, 1200));
+  const lang = /[぀-ヿ]/.test(clean) ? 'ja-JP' : (/[一-鿿]/.test(clean) ? 'zh-CN' : 'en-US');
+  u.lang = lang; const v = speechSynthesis.getVoices().find(v => v.lang.replace('_','-').toLowerCase().startsWith(lang.toLowerCase())); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+async function send(text){
+  if (busy || !text.trim()) return;
+  busy = true; sendBtn.disabled = true;
+  addMsg('user', esc(text)); history.push({role:'user', content:text});
+  let bubble = addMsg('bot', '<span class="typing"></span>'); let acc = '';
+  try{
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: history})});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    while (true){
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream:true}); let idx;
+      while ((idx = buf.indexOf('\n\n')) >= 0){
+        const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 2);
+        if (!line.startsWith('data:')) continue;
+        const ev = JSON.parse(line.slice(5));
+        if (ev.type === 'token'){ acc += ev.text; bubble.innerHTML = md(acc) + '<span class="typing"></span>'; }
+        else if (ev.type === 'tool' && ev.name === 'plan_trip'){
+          if (acc.trim()){ bubble.innerHTML = md(acc); history.push({role:'assistant', content:acc}); } else bubble.parentElement.remove();
+          acc = ''; bubble = addMsg('bot', '<span class="typing"></span>');
+        } else if (ev.type === 'error'){ acc += `\n\n（出错了：${ev.message}）`; }
+      }
+    }
+    if (acc.trim()){ bubble.innerHTML = md(acc); history.push({role:'assistant', content:acc}); speak(acc); } else bubble.parentElement.remove();
+  }catch(e){ bubble.innerHTML = `<span class="err">连接失败：${esc(String(e))}</span>`; }
+  busy = false; sendBtn.disabled = false;
+}
+form.addEventListener('submit', e => { e.preventDefault(); const t = input.value; input.value = ''; input.style.height = 'auto'; send(t); });
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); form.requestSubmit(); } });
+input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; });
+document.addEventListener('click', e => { const c = e.target.closest('.chip.q'); if (c) send(c.textContent); });
+$('#voiceBtn').addEventListener('click', () => { voiceOn = !voiceOn; $('#voiceBtn').classList.toggle('on', voiceOn); try{ localStorage.setItem('voice', voiceOn ? '1' : '0'); }catch(e){} if (!voiceOn) speechSynthesis.cancel(); });
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+</script>
+</body>
+</html>

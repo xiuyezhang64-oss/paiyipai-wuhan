@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "receptionist",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "uvicorn", "receptionist.app:app", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}
