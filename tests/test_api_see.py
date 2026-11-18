@@ -26,3 +26,13 @@ def test_see_poster_uses_about_text(monkeypatch):
 def test_about():
     r = TestClient(appmod.app).get("/api/about")
     assert r.json()["spu"]["formula"] == "U = P^S"
+
+
+def test_see_menu_translates(monkeypatch):
+    async def fake_see(b, hint="", mime="image/jpeg"):
+        return VisionResult("menu", [], "热干面 6元\n三鲜豆皮 8元\n蛋酒 3元", "")
+    monkeypatch.setattr(appmod.vision, "see", fake_see)
+    monkeypatch.setattr(appmod.llm, "write_menu", lambda lines, lang="en": {"items": [{"zh": "热干面", "tr": "Hot dry noodles", "note": "芝麻酱拌碱水面", "price": "6元"}], "recommend": ["热干面"], "tip": "先来一碗热干面"})
+    r = TestClient(appmod.app).post("/api/see", files={"image": ("m.jpg", io.BytesIO(b"xx"), "image/jpeg")})
+    j = r.json()
+    assert j["type"] == "menu" and j["menu"]["items"][0]["tr"] == "Hot dry noodles" and j["intro"] == "先来一碗热干面"

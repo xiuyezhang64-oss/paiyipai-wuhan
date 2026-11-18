@@ -46,3 +46,17 @@ def test_build_avoids_monday_museum_and_keeps_must(monkeypatch):
     assert day1["time_account"]["total"] <= day1["time_account"]["budget"] + 0.01
     assert r["summary"] == "总述。" and r["params"]["people"] == 3
     assert len(names) == len(set(names))
+
+
+def test_choice_meal_first_reorders_without_llm(monkeypatch):
+    async def fake_forecast(start, days):
+        return [{"date": "2026-11-21", "max": 18, "min": 9, "code": "多云", "rain_prob": 10, "source": "forecast"}] * days
+    monkeypatch.setattr(itinerary.weather, "forecast", fake_forecast)
+    params = {"start": "2026-11-21", "days": 1, "party": "", "interests": ["历史", "美食"], "must": ["黄鹤楼公园"], "pace": "normal", "people": 2}
+    base = asyncio.run(itinerary.build("x", today=date(2026, 11, 17), params_override=params))
+    assert base["decision"] and base["decision"]["key"] == "hbx" and base["params"]["people"] == 2
+    chosen = asyncio.run(itinerary.build("x", today=date(2026, 11, 17), params_override=params, choices={"hbx": "怕饿"}))
+    day = chosen["days"][0]
+    assert day["stops"][0].get("meal_before") and day["food"][0]["before"] == day["stops"][0]["name"]
+    assert chosen["decision"] is None and chosen["decided"][0]["chosen"] == "怕饿"
+    assert "过早" in day["stops"][0]["reason"]

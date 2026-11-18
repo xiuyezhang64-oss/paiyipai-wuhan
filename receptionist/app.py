@@ -104,6 +104,17 @@ async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
             card["caption"] = caption
         except Exception as e:  # noqa: BLE001
             card.setdefault("warnings", []).append(f"讲解生成失败：{type(e).__name__}")
+    if card["kind"] == "card" and card["type"] == "menu":
+        lines = card.get("menu_lines") or []
+        if lines:
+            try:
+                lang = "zh" if hint and "中文" in hint else ("ja" if hint and ("日本" in hint or "日语" in hint) else "en")
+                card["menu"] = await asyncio.to_thread(llm.write_menu, lines, lang)
+                card["intro"] = card["menu"].get("tip", "")
+            except Exception as e:  # noqa: BLE001
+                card.setdefault("warnings", []).append(f"菜单翻译失败：{type(e).__name__}")
+        else:
+            card["intro"] = "菜单上的字我没读清，试试离近一点、对准光线再拍一张。"
     if card["kind"] == "card" and card["type"] == "poster":
         card["intro"] = ABOUT["community"]["text"] if card["topic"] == "community" else "；".join(ABOUT["saig"]["facts"][:3])
     card["seen"] = {"type": vr.type, "candidates": vr.candidates, "ocr_text": vr.ocr_text[:200]}
@@ -113,12 +124,15 @@ async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
 class ItineraryReq(BaseModel):
     text: str
     today: str | None = None
+    choices: dict[str, str] | None = None     # {"hbx": "怕饿"}：决定性问题的答案
+    params: dict | None = None                # 上次返回的 params 原样回传 → 不再调模型抽参
 
 
 @app.post("/api/itinerary")
 async def itinerary_api(req: ItineraryReq) -> dict:
     today = _date.fromisoformat(req.today) if req.today else _date.today()
-    return await itinerary.build(req.text, today=today, llm_extract=llm.extract_trip_params, llm_write=llm.write_itinerary_summary)
+    return await itinerary.build(req.text, today=today, llm_extract=llm.extract_trip_params, llm_write=llm.write_itinerary_summary,
+                                 choices=req.choices, params_override=req.params)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

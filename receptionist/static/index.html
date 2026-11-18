@@ -61,6 +61,7 @@
   .cap span{flex:1}
   .mini{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer;color:var(--ink)}
   .src{font-size:11.5px;color:var(--muted);margin-top:8px}
+  table.menu{border-collapse:collapse;width:100%;font-size:13px} table.menu td{border-bottom:1px dashed var(--line);padding:5px 6px;vertical-align:top} table.menu td:last-child{color:var(--blue-d)}
   .ask{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .loading{color:var(--muted);font-size:13px;padding:12px}
   .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue);margin-right:4px;animation:blink .9s infinite}
@@ -208,7 +209,10 @@ function renderSee(card, d, url, file){
   const typeName = {landmark:'景点', relic:'文物', food:'美食', menu:'菜单', poster:'海报'}[d.type] || d.type;
   h += `<h3>${esc(d.name)} <span class="tag">${typeName}</span>${d.confidence ? `<span class="tag gold">${Math.round(d.confidence*100)}%</span>` : ''}</h3>`;
   if (d.intro) h += `<div class="intro">${esc(d.intro)}</div>`;
-  if (d.type === 'menu' && d.menu_lines) h += `<div class="sec"><h4>菜单上读到</h4>${d.menu_lines.map(esc).join('<br>')}</div>`;
+  if (d.type === 'menu' && d.menu && d.menu.items && d.menu.items.length){
+    h += `<div class="sec"><h4>菜单翻译</h4><table class="menu">${d.menu.items.map(i => `<tr><td><b>${esc(i.zh)}</b>${i.price ? ` <span class="src">${esc(i.price)}</span>` : ''}<br><span class="src">${esc(i.note)}</span></td><td>${esc(i.tr)}</td></tr>`).join('')}</table></div>`;
+    if (d.menu.recommend && d.menu.recommend.length) h += `<div class="sec"><h4>推荐点</h4><div>${d.menu.recommend.map(r => `<span class="tag gold">${esc(r)}</span>`).join(' ')}</div></div>`;
+  } else if (d.type === 'menu' && d.menu_lines && d.menu_lines.length) h += `<div class="sec"><h4>菜单上读到</h4>${d.menu_lines.map(esc).join('<br>')}</div>`;
   const f = d.facts || {}; const rows = [['地址', f.address], ['票价', f.ticket], ['开放', f.hours], ['地铁', f.metro]].filter(x => x[1]);
   if (rows.length) h += `<div class="facts">${rows.map(([k, v]) => `<b>${k}</b><span>${esc(v)}</span>`).join('')}</div>`;
   if (d.spots && d.spots.length) h += `<div class="sec"><h4>📸 这里怎么拍</h4>${d.spots.map(s => `<div class="spot">${esc(s.angle)}${s.time ? ' · ' + esc(s.time) : ''}${s.source_page ? ` <span class="src">（手册 p.${s.source_page}）</span>` : ''}</div>`).join('')}</div>`;
@@ -229,13 +233,13 @@ function renderSee(card, d, url, file){
 $('#tripBtn').onclick = () => { $('#tripbox').classList.toggle('show'); $('#tripText').focus(); };
 $('#chips').addEventListener('click', e => { if (e.target.classList.contains('chip')) $('#tripText').value = e.target.textContent; });
 $('#tripGo').onclick = () => itinerary($('#tripText').value);
-async function itinerary(text, replace = null){
+async function itinerary(text, replace = null, choices = null, params = null){
   if (!text.trim()) return;
   const card = replace || el(`<div class="card it"></div>`);
-  card.innerHTML = `<div class="th">🗺️ 行程单<small>${esc(text)}</small></div><div class="loading"><span class="dot"></span>解析日期、查天气、排闭馆、算账…</div>`;
+  card.innerHTML = `<div class="th">🗺️ 行程单<small>${esc(text)}</small></div><div class="loading"><span class="dot"></span>${choices ? '按你的选择重排…' : '解析日期、查天气、排闭馆、算账…'}</div>`;
   if (!replace){ feed.appendChild(card); scrollTo(card); }
   try{
-    const r = await fetch('/api/itinerary', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+    const r = await fetch('/api/itinerary', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text, choices, params})});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     renderItinerary(card, await r.json(), text);
   }catch(err){ card.querySelector('.loading').innerHTML = `<span class="err">生成失败：${esc(err.message)}</span>`; }
@@ -262,10 +266,11 @@ function renderItinerary(card, d, text){
     if (day.closed_avoided && day.closed_avoided.length) h += `<div class="src">当天闭馆已避开：${day.closed_avoided.map(esc).join('、')}</div>`;
     h += '</div>';
   });
-  if (d.decision) h += `<div class="dec"><p>还差一个决定：${esc(d.decision.question)}</p><div class="ask">${d.decision.options.map(o => `<button class="mini dec-opt" data-e="${esc(o.effect)}">${esc(o.label)}</button>`).join('')}</div></div>`;
+  if (d.decision) h += `<div class="dec"><p>还差一个决定：${esc(d.decision.question)}</p><div class="ask">${d.decision.options.map(o => `<button class="mini dec-opt" data-k="${esc(d.decision.key)}" data-l="${esc(o.label)}" title="${esc(o.effect)}">${esc(o.label)}</button>`).join('')}</div></div>`;
+  if (d.decided && d.decided.length) h += `<div class="dec"><p>已按你的选择排好：${d.decided.map(x => esc(x.chosen)).join('、')} ✓</p></div>`;
   if (d.notes && d.notes.length) h += `<div class="notes">${d.notes.map(esc).join('<br>')}</div>`;
   card.innerHTML = h;
-  card.querySelectorAll('.dec-opt').forEach(b => b.onclick = () => itinerary(text + '。' + b.dataset.e, card));
+  card.querySelectorAll('.dec-opt').forEach(b => b.onclick = () => itinerary(text, card, Object.assign({}, d.choices || {}, {[b.dataset.k]: b.dataset.l}), d.params));
   speak(d.summary || '');
 }
 

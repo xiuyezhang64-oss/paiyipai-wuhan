@@ -33,13 +33,17 @@ def _fmt(h: float) -> str:
     return f"{int(h):02d}:{int(round((h - int(h)) * 60)):02d}"
 
 
-def schedule_day(stops: list[dict], d: date, pace: str) -> list[dict]:
+def schedule_day(stops: list[dict], d: date, pace: str, meal_first: bool = False) -> list[dict]:
     t = DAY_START.get(pace, 9.0)
     out, had_meal = [], False
     for i, s in enumerate(stops):
         dur = float(s.get("duration_hours") or 2)
         item = dict(s)
-        if i > 0 and not had_meal and (t >= 11.75 or t < 12.5 <= t + dur):  # 到饭点或会跨过饭点：先吃饭
+        if i == 0 and meal_first:  # 用户选了"先过早"：第一站之前先吃
+            item["meal_before"] = _fmt(t)
+            t += MEAL * 0.6
+            had_meal = True
+        elif i > 0 and not had_meal and (t >= 11.75 or t < 12.5 <= t + dur):  # 到饭点或会跨过饭点：先吃饭
             item["meal_before"] = _fmt(t)
             t += MEAL
             had_meal = True
@@ -97,18 +101,44 @@ def reason_for(s: dict, idx: int, d: date, wx: dict | None, is_last: bool = Fals
     return "；".join(bits) or "顺路，和前后站同片区"
 
 
-def decision_for(day: dict) -> dict | None:
-    names = [s["name"] for s in day["stops"]]
-    foods = [f["name"] for f in day.get("food", [])]
-    if "黄鹤楼公园" in names and "户部巷美食街" in foods:
-        return {"question": "你更怕人多，还是更怕饿着逛？", "options": [
-            {"label": "怕人多", "effect": "先黄鹤楼再户部巷（上午人少、光线好）"},
-            {"label": "怕饿", "effect": "先户部巷过早再登楼（户部巷早上最热闹）"}]}
-    if any("东湖" in n for n in names):
-        return {"question": "东湖想骑车还是坐船？", "options": [
-            {"label": "骑车", "effect": "从听涛景区梨园入口租车走绿道"},
-            {"label": "坐船", "effect": "磨山码头游船看湖景，少走路"}]}
+DECISIONS = {
+    "hbx": {"question": "你更怕人多，还是更怕饿着逛？", "options": [
+        {"label": "怕人多", "effect": "先黄鹤楼再户部巷（上午人少、光线好）"},
+        {"label": "怕饿", "effect": "先户部巷过早再登楼（户部巷早上最热闹）"}]},
+    "donghu": {"question": "东湖想骑车还是坐船？", "options": [
+        {"label": "骑车", "effect": "从听涛景区梨园入口租车走绿道"},
+        {"label": "坐船", "effect": "磨山码头游船看湖景，少走路"}]},
+}
+
+
+def decision_key(stop_names: list[str], food_names: list[str]) -> str | None:
+    if "黄鹤楼公园" in stop_names and "户部巷美食街" in food_names:
+        return "hbx"
+    if any("东湖" in n for n in stop_names):
+        return "donghu"
     return None
+
+
+def decision_for(day: dict, choices: dict[str, str] | None = None) -> dict | None:
+    key = decision_key([s["name"] for s in day["stops"]], [f["name"] for f in day.get("food", [])])
+    if not key:
+        return None
+    d = {"key": key, **DECISIONS[key]}
+    d["chosen"] = (choices or {}).get(key)
+    return d
+
+
+def apply_choice(key: str, label: str, stops: list[dict]) -> tuple[list[dict], bool]:
+    """确定性地落实用户的选择。返回（可能重排的 stops, 是否先吃饭）。"""
+    if key == "hbx":
+        return stops, label == "怕饿"
+    if key == "donghu":
+        effect = next((o["effect"] for o in DECISIONS[key]["options"] if o["label"] == label), "")
+        for s in stops:
+            if "东湖" in s["name"] and effect:
+                s["how"] = effect
+        return stops, False
+    return stops, False
 
 
 def _reorder_for_weather(stops: list[dict], wx: dict | None) -> list[dict]:
@@ -132,16 +162,22 @@ async def _maybe_thread(fn, *a):
 DEFAULT_PARAMS = {"days": 2, "party": "", "interests": [], "must": [], "pace": "normal", "people": 1}
 
 
-async def build(text: str, today: date | None = None, llm_extract=None, llm_write=None, start_override: date | None = None) -> dict:
+async def build(text: str, today: date | None = None, llm_extract=None, llm_write=None, start_override: date | None = None,
+                choices: dict[str, str] | None = None, params_override: dict | None = None) -> dict:
     today = today or date.today()
     start, n = dates.resolve(text, today)
     params = dict(DEFAULT_PARAMS)
-    if llm_extract:
+    if params_override:  # 前端回传上次抽好的参数：不再调模型，保证重排时方案稳定
+        params.update({k: v for k, v in params_override.items() if k in params and v not in (None, "")})
+        if params_override.get("start"):
+            start = date.fromisoformat(params_override["start"])
+    elif llm_extract:
         extracted = await _maybe_thread(llm_extract, text, today) or {}
         params.update({k: v for k, v in extracted.items() if k in params and v not in (None, "", [])})
-    if n:
+    if n and not params_override:
         params["days"] = n
     start = start_override or start or today + timedelta(days=1)
+    choices = choices or {}
     days = max(1, min(int(params["days"]), 7))
     wx = await weather.forecast(start, days)
 
@@ -160,9 +196,17 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
         trimmed = []
         while len(raw) > 1 and time_account(raw, params["pace"])["total"] > time_account(raw, params["pace"])["budget"]:
             trimmed.append(raw.pop()["name"])  # 账超了就砍最后一站，而不是假装来得及
-        stops = schedule_day(raw, d, params["pace"])
+        key = decision_key([s["name"] for s in raw], [f["name"] for f in day["food"]])
+        meal_first = False
+        if key and key in choices:
+            raw, meal_first = apply_choice(key, choices[key], raw)
+        stops = schedule_day(raw, d, params["pace"], meal_first=meal_first)
         for j, s in enumerate(stops):
             s["reason"] = reason_for(s, j, d, wx_i, is_last=(j == len(stops) - 1))
+            if s.get("how"):
+                s["reason"] += "；" + s["how"]
+            if j == 0 and meal_first:
+                s["reason"] = "先在户部巷过早再登楼（你选了怕饿）；" + s["reason"]
             used.add(s["name"])
         for f in day["food"]:
             used.add(f["name"])
@@ -173,7 +217,7 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
                  "time_account": time_account(stops, params["pace"]),
                  "cost_account": cost_account(stops, params.get("people", 1), params["pace"]),
                  "closed_avoided": notable_closed[:3], "trimmed": trimmed}
-        entry["decision"] = decision_for(entry)
+        entry["decision"] = decision_for(entry, choices)
         plan_days.append(entry)
 
     notes = [f"{e['weekday']}（{e['date']}）闭馆已避开：{'、'.join(e['closed_avoided'])}" for e in plan_days if e["closed_avoided"]]
@@ -183,7 +227,9 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
     notes.append("门票按手册标价，以景区当日公告为准；博物馆多需提前预约。")
     result = {"params": {"start": start.isoformat(), **{k: params[k] for k in ("days", "party", "interests", "must", "pace", "people")}},
               "weather": wx, "days": plan_days,
-              "decision": next((e["decision"] for e in plan_days if e["decision"]), None), "notes": notes, "summary": ""}
+              "decision": next((e["decision"] for e in plan_days if e["decision"] and not e["decision"].get("chosen")), None),
+              "choices": choices, "notes": notes, "summary": ""}
+    result["decided"] = [e["decision"] for e in plan_days if e["decision"] and e["decision"].get("chosen")]
     if llm_write:
         result["summary"] = (await _maybe_thread(llm_write, result)) or ""
     return result

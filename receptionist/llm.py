@@ -163,3 +163,16 @@ def write_card_text(card: dict) -> tuple[str, str]:
                     f"识别结果：{json.dumps({k: card.get(k) for k in ('type', 'name', 'facts', 'spots')}, ensure_ascii=False)}\n检索资料：\n{ctx}", 300, 0.6))
     d = _json_in(out)
     return str(d.get("intro") or ""), str(d.get("caption") or "")
+
+
+def write_menu(lines: list[str], lang: str = "en") -> dict:
+    """菜单 OCR 行 → 逐行翻译 + 一句说明 + 推荐。只输出 JSON。"""
+    ctx = get_kb().context_for("武汉小吃 过早 热干面 豆皮 面窝 糊汤粉 汤包 烧麦", k=3, max_chars=1500)
+    sys_ = (PERSONA + "\n现在用户拍到一张菜单。把每一行菜名翻译成目标语言并用一句话说明是什么（武汉特色小吃用检索资料里的说法），"
+            "价格原样保留。只输出 JSON：{\"items\":[{\"zh\":\"原文\",\"tr\":\"译名\",\"note\":\"≤25 字说明，不知道就空\",\"price\":\"原文里的价格或空\"}],"
+            "\"recommend\":[\"最值得点的 1-3 个菜名\"],\"tip\":\"一句点菜建议，≤40 字\"}。不是菜名的行（店名、口号）跳过。")
+    user = f"目标语言：{lang}\n菜单行：\n" + "\n".join(lines[:40]) + f"\n\n检索资料：\n{ctx}"
+    d = _json_in(_run(_ask(sys_, user, 1400, 0.3)))
+    items = [{"zh": str(i.get("zh", "")), "tr": str(i.get("tr", "")), "note": str(i.get("note", "")), "price": str(i.get("price", ""))}
+             for i in (d.get("items") or []) if isinstance(i, dict) and i.get("zh")]
+    return {"items": items, "recommend": [str(x) for x in (d.get("recommend") or [])][:3], "tip": str(d.get("tip") or "")}
