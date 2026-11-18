@@ -31,6 +31,26 @@ def closed_on(a: dict, d: date) -> bool:
     return False
 
 
+def named_in_text(text: str) -> list[str]:
+    """从用户原话里找出点名的景点（全名或常用别名，如"省博""黄鹤楼"），按出现顺序返回手册里的规范名。"""
+    from .recognize import ALIASES
+    t = re.sub(r"\s+", "", text or "")
+    hits: list[tuple[int, str]] = []
+    for a in get_kb().attractions:
+        i = t.find(a["name"])
+        if i >= 0:
+            hits.append((i, a["name"]))
+    for alias, name in ALIASES.items():
+        i = t.find(alias)
+        if i >= 0 and len(alias) >= 2:
+            hits.append((i, name))
+    out: list[str] = []
+    for _, name in sorted(hits):
+        if name not in out:
+            out.append(name)
+    return out[:6]
+
+
 def needs_booking(ticket: str) -> bool:
     """散客需要"提前"预约才标。现场扫码、仅团队、仅樱花季、"详见官方"这类不算，免得提醒人去办一件不用办的事。"""
     t = ticket or ""
@@ -237,6 +257,9 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
             degraded.append(f"没能用模型读懂你的话（{type(e).__name__}），先按「{params['days']} 天、常规节奏」排，你可以改一句再试。")
     if n and not params_override:
         params["days"] = n
+    if not params_override:   # 用户原话里点了名的景点一定进行程：不依赖模型抽取（同一句话两次抽取结果可能不同）
+        named = named_in_text(text)
+        params["must"] = list(dict.fromkeys(list(params.get("must") or []) + named))
     start = start_override or start or today + timedelta(days=1)
     choices = choices or {}
     days = max(1, min(int(params["days"]), 7))

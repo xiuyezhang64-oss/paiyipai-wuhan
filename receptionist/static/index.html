@@ -1,243 +1,1150 @@
-<!doctype html>
-<html lang="zh-CN">
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="night" data-view="home">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3f8fe0">
+<meta name="theme-color" content="#0b1430">
 <title>拍一拍武汉 · 汉小豚</title>
+<script>
+/* 首屏前恢复主题和当前页，避免闪烁。?t=night|day 只覆盖这一次，不写入存储。 */
+(function () {
+  var d = document.documentElement, t = 'night', v = 'home';
+  try { var s = localStorage.getItem('theme'); if (s === 'day' || s === 'night') t = s; } catch (e) {}
+  try { var q = new URLSearchParams(location.search).get('t'); if (q === 'day' || q === 'night') t = q; } catch (e) {}
+  try { var h = (location.hash || '').slice(1); if (h === 'snap' || h === 'trip' || h === 'chat') v = h; } catch (e) {}
+  d.setAttribute('data-theme', t);
+  d.setAttribute('data-view', v);
+})();
+</script>
 <style>
-  :root{
-    --bg:#f3f7fb; --panel:#ffffff; --ink:#15233b; --muted:#6b7a90; --line:#e3eaf2;
-    --blue:#3f8fe0; --blue-d:#2a6fc0; --blue-l:#e6f1fc; --gold:#f2b63c; --gold-l:#fff6e3; --green:#2f9e6b;
-    --user:#2a6fc0; --radius:16px; --shadow:0 6px 24px rgba(21,35,59,.08);
-  }
-  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
-    --bg:#0f1621; --panel:#182234; --ink:#e8eef7; --muted:#95a4ba; --line:#263349;
-    --blue-l:#1d3250; --gold-l:#3a2f17; --shadow:0 6px 24px rgba(0,0,0,.35);
-  }}
-  *{box-sizing:border-box} html,body{height:100%}
-  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
-  .app{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:0 14px}
-  header{display:flex;align-items:center;gap:12px;padding:12px 0 8px;position:sticky;top:0;background:var(--bg);z-index:5}
-  header img{width:46px;height:46px;border-radius:50%;background:#fff;object-fit:cover;box-shadow:var(--shadow)}
-  header h1{font-size:17px;margin:0;line-height:1.2} header .sub{color:var(--muted);font-size:12px;margin-top:2px}
-  header > div:nth-child(2){min-width:0} @media (max-width:420px){ header .sub{display:none} }
-  header .sp{flex:1}
-  .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer;white-space:nowrap;flex:none}
-  .btn.on{background:var(--blue);border-color:var(--blue);color:#fff}
-  .stamps{display:flex;align-items:center;gap:6px;padding:4px 0 8px;font-size:12px;color:var(--muted);overflow-x:auto}
-  .stamps .s{width:26px;height:26px;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
-  .stamps .s.on{border:2px solid var(--gold);background:var(--gold-l)}
-  .hero{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 10px}
-  .big{border:0;border-radius:18px;padding:22px 14px;color:#fff;font-size:19px;font-weight:700;cursor:pointer;text-align:left;box-shadow:var(--shadow);position:relative;overflow:hidden}
-  .big small{display:block;font-weight:400;font-size:13px;opacity:.9;margin-top:4px}
-  .big.cam{background:linear-gradient(135deg,#3f8fe0,#2a6fc0)} .big.trip{background:linear-gradient(135deg,#f2b63c,#e0922a)}
-  .big input{position:absolute;inset:0;opacity:0;cursor:pointer}
-  .tripbox{display:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;box-shadow:var(--shadow)}
-  .tripbox.show{display:block}
-  .tripbox textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;background:var(--bg);color:var(--ink);resize:none}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;color:var(--ink)}
-  .chip:hover{border-color:var(--blue)}
-  .row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
-  .primary{border:0;background:var(--blue);color:#fff;border-radius:10px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
-  .primary:disabled{opacity:.5}
-  #feed{flex:1;display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
-  .card .ph{display:flex;gap:10px;padding:10px 12px 0;align-items:center}
-  .card .ph img{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
-  .card .ph .t{font-size:12px;color:var(--muted)}
-  .card .body{padding:10px 12px 12px}
-  .card h3{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
-  .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--blue-l);color:var(--blue-d);font-weight:600}
-  .tag.gold{background:var(--gold-l);color:#8a5a00}
-  .intro{margin:4px 0 8px}
-  .facts{font-size:13px;color:var(--muted);display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
-  .facts b{color:var(--ink);font-weight:500}
-  .sec{margin-top:10px;font-size:14.5px}
-  .sec h4{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600;letter-spacing:.02em}
-  .spot{background:var(--gold-l);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
-  .cap{background:var(--blue-l);border-radius:8px;padding:8px 10px;font-size:13.5px;display:flex;gap:8px;align-items:center}
-  .cap span{flex:1}
-  .mini{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
-  .src{font-size:11.5px;color:var(--muted);margin-top:8px}
-  table.menu{border-collapse:collapse;width:100%;font-size:13px} table.menu td{border-bottom:1px dashed var(--line);padding:5px 6px;vertical-align:top} table.menu td:last-child{color:var(--blue-d)}
-  .ask{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-  .loading{color:var(--muted);font-size:13px;padding:12px}
-  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue);margin-right:4px;animation:blink .9s infinite}
-  @keyframes blink{50%{opacity:.15}}
-  /* 行程单 */
-  .it .th{background:var(--gold);color:#3a2a00;padding:10px 14px;font-weight:700}
-  .it .th small{display:block;font-weight:400;font-size:12px;opacity:.85}
-  .it .sum{padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
-  .it .day{padding:10px 14px;border-bottom:1px solid var(--line)}
-  .it .day h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
-  .it .wx{font-size:12px;color:var(--muted);font-weight:400}
-  .stop{display:grid;grid-template-columns:80px 1fr;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}
-  .stop:last-of-type{border-bottom:0}
-  .stop .tm{font-variant-numeric:tabular-nums;color:var(--blue-d);font-weight:600;font-size:13px}
-  .stop .why{display:block;color:var(--muted);font-size:13px}
-  .acts{padding:8px 14px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap} .acts .cal{text-decoration:none;background:var(--blue-d);color:#fff;border-color:var(--blue-d)}
-  .todo{margin:8px 14px 0;background:var(--gold-l);border-radius:10px;padding:8px 10px;font-size:14px} .todo-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;flex-wrap:wrap}
-  .todo .why{display:block;color:var(--muted);font-size:12.5px} .book-tip{flex-basis:100%;margin-top:2px} .stop .bk{color:#b45309}
-  .src a,.book-tip a{color:inherit;text-decoration:underline;font-weight:600}
-  .nearbox{grid-column:1/-1;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:4px}
-  .nearbox .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px} .nearbox .chip.on{background:var(--blue-d);color:#fff;border-color:var(--blue-d)}
-  .nearbox .kwrow{display:flex;gap:6px;margin-bottom:6px} .nearbox .kw{flex:1;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px;background:var(--panel);color:var(--ink)}
-  .nearbox .poi{padding:4px 0;border-bottom:1px dashed var(--line);font-size:13px} .nearbox .poi:last-child{border-bottom:0} .nearbox .poi a{color:var(--ink);text-decoration:none}
-  .stop .nav{display:inline-block;margin-left:6px;padding:3px 11px;border-radius:999px;background:var(--blue-d);color:#fff;font-size:13px;text-decoration:none;vertical-align:middle;border:0;cursor:pointer;font-family:inherit}
-  .stop .near{background:var(--gold-l);color:var(--ink)}
-  .stop .meta{display:block;color:var(--muted);font-size:13px}
-  .acc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-  .acc div{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:13.5px}
-  .acc b{display:block;font-size:12px;color:var(--muted);font-weight:600}
-  .dec{background:var(--blue-l);padding:10px 14px}
-  .dec p{margin:0 0 6px;font-weight:600;font-size:14px}
-  .notes{padding:8px 14px;font-size:12px;color:var(--muted)}
-  /* 对话 */
-  .chatwrap{border-top:1px solid var(--line);padding-top:8px}
-  .msg{display:flex;gap:8px;margin:8px 0;align-items:flex-end}
-  .msg.user{flex-direction:row-reverse}
-  .msg .av{width:30px;height:30px;border-radius:50%;flex:none;background:#fff;object-fit:cover}
-  .bubble{max-width:88%;padding:11px 14px;border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word;font-size:15.5px}
-  .msg.user .bubble{background:var(--user);color:#fff;border-color:transparent;border-bottom-right-radius:4px}
-  .bubble h3{font-size:14.5px;margin:6px 0 3px} .bubble ul,.bubble ol{margin:3px 0 3px 18px;padding:0} .bubble p{margin:0 0 5px} .bubble p:last-child{margin:0}
-  .bubble hr{border:0;border-top:1px solid var(--line);margin:6px 0} .bubble blockquote{margin:5px 0;padding:5px 9px;border-left:3px solid var(--gold);background:var(--gold-l);border-radius:6px}
-  .bubble table{border-collapse:collapse;margin:5px 0;font-size:13px} .bubble th,.bubble td{border:1px solid var(--line);padding:3px 7px} .bubble th{background:var(--blue-l)} .bubble code{background:var(--blue-l);padding:0 4px;border-radius:4px}
-  .typing{display:inline-block;width:7px;height:13px;background:var(--blue);border-radius:2px;animation:blink .9s infinite;vertical-align:-2px}
-  form.chat{display:flex;gap:8px;padding:8px 0 12px;position:sticky;bottom:0;background:var(--bg)}
-  form.chat textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:14px;padding:10px 13px;font:inherit;background:var(--panel);color:var(--ink);max-height:120px}
-  form.chat textarea:focus{outline:2px solid var(--blue)}
-  .foot{color:var(--muted);font-size:11px;text-align:center;padding-bottom:10px}
-  /* 关于我 */
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
-  .modal.show{display:flex}
-  .sheet{background:var(--panel);width:100%;max-width:720px;max-height:88dvh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 18px 24px}
-  .sheet h2{margin:0 0 4px;font-size:18px} .sheet h3{margin:14px 0 4px;font-size:15px}
-  .sheet .f{font-size:22px;font-weight:700;color:var(--blue-d);margin:4px 0}
-  .sheet ul{margin:4px 0 0 18px;padding:0;font-size:13.5px} .sheet li{margin:3px 0}
-  .pill{display:inline-block;background:var(--gold-l);border-radius:999px;padding:2px 10px;font-size:12.5px;margin:2px 4px 2px 0}
-  .close{float:right}
-  .err{color:#c0392b;font-size:13px}
+:root { --top-h: 52px; --tab-h: 64px; --cb: 68px; }
+:root[data-theme=night] {
+  color-scheme: dark;
+  --bg: #0b1430;
+  --surface: #101b3d;
+  --surface-2: #16234c;
+  --field: #0c1634;
+  --text: #f3f5fb;
+  --muted: #9aa6c7;
+  --line: rgba(255, 255, 255, .09);
+  --line-2: rgba(255, 255, 255, .18);
+  --accent: #ffc860;
+  --on-accent: #0b1430;
+  --hl: #ffc860;
+  --hl-soft: rgba(255, 200, 96, .12);
+  --hl-line: rgba(255, 200, 96, .32);
+  --blue: #5aa7ff;
+  --on-blue: #0b1430;
+  --blue-soft: rgba(90, 167, 255, .14);
+  --err: #ff9a8f;
+  --user-bg: #2b4ba4;
+  --user-ink: #ffffff;
+  --scrim: rgba(2, 6, 20, .66);
+  --shadow: 0 10px 30px rgba(2, 6, 20, .45);
+  --hero-ink: #f3f5fb;
+  --hero-muted: rgba(243, 245, 251, .82);
+  --hero-top: rgba(11, 20, 48, .58);
+  --hero-top0: rgba(11, 20, 48, 0);
+  --hero-bot: #0b1430;
+  --hero-bot-mid: rgba(11, 20, 48, .84);
+  --hero-bot0: rgba(11, 20, 48, 0);
+  --hero-title-shadow: 0 2px 24px rgba(3, 8, 26, .55);
+  --glass: rgba(16, 27, 61, .5);
+  --glass-solid: rgba(16, 27, 61, .92);
+  --glass-line: rgba(255, 255, 255, .2);
+  --tab-bg: rgba(11, 20, 48, .78);
+  --tab-solid: #0d1736;
+  --img-night: 1;
+  --img-day: 0;
+}
+:root[data-theme=day] {
+  color-scheme: light;
+  --bg: #f7f4ee;
+  --surface: #ffffff;
+  --surface-2: #f3efe6;
+  --field: #fbf9f4;
+  --text: #16213f;
+  --muted: #5d6785;
+  --line: rgba(22, 33, 63, .09);
+  --line-2: rgba(22, 33, 63, .2);
+  --accent: #1b2a5c;
+  --on-accent: #ffffff;
+  --hl: #c98a12;
+  --hl-soft: rgba(201, 138, 18, .1);
+  --hl-line: rgba(201, 138, 18, .34);
+  --blue: #2f6fd0;
+  --on-blue: #ffffff;
+  --blue-soft: rgba(47, 111, 208, .1);
+  --err: #b83227;
+  --user-bg: #1b2a5c;
+  --user-ink: #ffffff;
+  --scrim: rgba(22, 33, 63, .45);
+  --shadow: 0 10px 28px rgba(60, 48, 20, .1);
+  --hero-ink: #16213f;
+  --hero-muted: rgba(22, 33, 63, .82);
+  --hero-top: rgba(250, 246, 236, .62);
+  --hero-top0: rgba(250, 246, 236, 0);
+  --hero-bot: #f7f4ee;
+  --hero-bot-mid: rgba(247, 244, 238, .88);
+  --hero-bot0: rgba(247, 244, 238, 0);
+  --hero-title-shadow: 0 1px 18px rgba(255, 250, 235, .7);
+  --glass: rgba(255, 255, 255, .6);
+  --glass-solid: rgba(255, 255, 255, .95);
+  --glass-line: rgba(22, 33, 63, .14);
+  --tab-bg: rgba(255, 255, 255, .82);
+  --tab-solid: #ffffff;
+  --img-night: 0;
+  --img-day: 1;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html.lock { overflow: hidden; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background-color .4s ease, color .4s ease;
+}
+h1, h2, h3, h4, p { margin: 0; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+a { color: inherit; -webkit-tap-highlight-color: transparent; }
+img { display: block; }
+input, textarea { font: inherit; color: var(--text); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.page {
+  position: relative;
+  max-width: 480px;
+  margin: 0 auto;
+  overflow-x: hidden;
+  padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 28px);
+}
+html[data-view=chat] .page { padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + var(--cb) + 20px); }
+.view { display: none; }
+html[data-view=home] #v-home,
+html[data-view=snap] #v-snap,
+html[data-view=trip] #v-trip,
+html[data-view=chat] #v-chat { display: block; }
+.inner { padding: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 20px) 16px 0; }
+
+/* ---------- top bar: floating on home, slim bar elsewhere ---------- */
+.top {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: calc(var(--top-h) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 16px 0;
+  background: var(--tab-solid);
+  border-bottom: 1px solid var(--line);
+  transition: background-color .4s ease, border-color .4s ease;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .top { background: var(--tab-bg); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+}
+html[data-view=home] .top {
+  position: absolute;
+  height: auto;
+  min-height: 44px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  background: none;
+  border-bottom: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+html[data-view=home] .top > * { pointer-events: auto; }
+html[data-view=home] .top-brand { visibility: hidden; }
+.top-brand { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.top-brand img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #fff; border: 1.5px solid var(--glass-line); flex: none; }
+.top-ctl { display: flex; align-items: center; gap: 8px; }
+.ibtn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-line);
+  color: var(--hero-muted);
+  transition: background-color .25s ease, color .25s ease, border-color .4s ease;
+}
+.ibtn::after { content: ""; position: absolute; inset: -5px; }
+.ibtn svg { width: 20px; height: 20px; }
+.ibtn .on-ic { display: none; }
+.ibtn[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.ibtn[aria-pressed=true] .on-ic { display: block; }
+.ibtn[aria-pressed=true] .off-ic { display: none; }
+.seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-line);
+  transition: background-color .4s ease, border-color .4s ease;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .seg, .ibtn:not([aria-pressed=true]) { background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
+}
+.seg button {
+  position: relative;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hero-muted);
+  transition: background-color .25s ease, color .25s ease;
+}
+.seg button::after { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--hero-ink);
+  isolation: isolate;
+  overflow: hidden;
+}
+.hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  z-index: -2;
+  transition: opacity .6s ease;
+}
+.hero-img.night { opacity: var(--img-night); }
+.hero-img.day { opacity: var(--img-day); }
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, var(--hero-top) 0%, var(--hero-top) 18%, var(--hero-top0) 56%),
+    linear-gradient(to bottom, var(--hero-bot0) 46%, var(--hero-bot-mid) 80%, var(--hero-bot) 100%);
+}
+.hero-cap {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 16px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: .04em;
+  color: var(--hero-muted);
+  opacity: .8;
+}
+.hero-top { padding: calc(env(safe-area-inset-top, 0px) + 84px) 20px 0; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--hero-muted); }
+.brand img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #fff; border: 1.5px solid var(--glass-line); flex: none; }
+.hero h1 { margin-top: 14px; font-size: 50px; line-height: 1.08; font-weight: 800; letter-spacing: -.035em; text-shadow: var(--hero-title-shadow); }
+.hero .sub { margin-top: 14px; max-width: 19em; font-size: 16px; line-height: 1.65; color: var(--hero-muted); text-shadow: var(--hero-title-shadow); }
+.hero-bottom { padding: 32px 16px calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 10px); }
+.cta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  text-align: left;
+  transition: transform .15s ease, background-color .4s ease, border-color .4s ease, color .4s ease;
+}
+.cta:active { transform: scale(.98); }
+.cta + .cta { margin-top: 12px; }
+.cta .ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.cta .txt { flex: 1; min-width: 0; }
+.cta b { display: block; font-size: 19px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.cta small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; }
+.cta .arr { width: 20px; height: 20px; opacity: .7; }
+.cta.primary { background: var(--accent); color: var(--on-accent); box-shadow: 0 12px 30px rgba(0, 0, 0, .28); }
+.cta.primary .ico { background: rgba(255, 255, 255, .22); }
+:root[data-theme=night] .cta.primary .ico { background: rgba(11, 20, 48, .12); }
+.cta.primary small { opacity: .78; }
+.cta.glass { background: var(--glass-solid); border: 1px solid var(--glass-line); color: var(--hero-ink); }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .cta.glass { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+}
+.cta.glass .ico { background: var(--hl-soft); color: var(--hl); border: 1px solid var(--hl-line); }
+.cta.glass small { color: var(--hero-muted); }
+.hint { display: flex; justify-content: center; margin-top: 10px; color: var(--hero-muted); opacity: .7; }
+.hint svg { width: 22px; height: 22px; animation: bob 1.8s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(-2px); opacity: .5; } 50% { transform: translateY(3px); opacity: 1; } }
+
+/* ---------- home sections ---------- */
+.sec { padding: 44px 16px 0; }
+.sec:first-of-type { padding-top: 28px; }
+.sec h2 { font-size: 23px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  transition: background-color .4s ease, border-color .4s ease, box-shadow .4s ease;
+}
+.feats { margin-top: 18px; display: grid; gap: 12px; }
+.feat { display: flex; gap: 14px; padding: 18px 16px; }
+.feat .fi { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--blue-soft); color: var(--blue); }
+.feat:first-child .fi { background: var(--hl-soft); color: var(--hl); }
+.feat h3 { font-size: 17px; font-weight: 700; line-height: 1.4; }
+.feat p { margin-top: 4px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+.ex { margin-top: 18px; overflow: hidden; }
+.ex-photo, .rc-photo { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-2); }
+.ex-photo img, .rc-photo img { width: 100%; height: 100%; object-fit: cover; }
+.ex-photo img { object-position: 50% 62%; }
+.ex-photo::after, .rc-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(6, 12, 32, .1), rgba(6, 12, 32, .45)); pointer-events: none; }
+.corner { position: absolute; width: 22px; height: 22px; border: 2px solid rgba(255, 255, 255, .9); z-index: 1; }
+.c1 { left: 16px; top: 16px; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+.c2 { right: 16px; top: 16px; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+.c3 { left: 16px; bottom: 16px; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+.c4 { right: 16px; bottom: 16px; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+.ex-photo .cap { position: absolute; right: 44px; bottom: 16px; z-index: 1; font-size: 11px; color: rgba(255, 255, 255, .85); letter-spacing: .04em; }
+.ex-body { padding: 18px 16px 16px; }
+.ex-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ex-name h3 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--blue); background: var(--blue-soft); white-space: nowrap; }
+.tag.gold { color: var(--hl); background: var(--hl-soft); }
+.tag.demo { margin-left: auto; color: var(--hl); background: var(--hl-soft); border: 1px solid var(--hl-line); }
+.rows { margin-top: 10px; }
+.row { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); transition: border-color .4s ease; }
+.row:last-child { border-bottom: 0; }
+.row .k { display: flex; align-items: center; gap: 6px; width: 68px; flex: none; color: var(--muted); font-size: 13px; line-height: 24px; }
+.row .k svg { width: 18px; height: 18px; }
+.row .v { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 24px; overflow-wrap: anywhere; }
+.shot { margin-top: 8px; display: flex; gap: 10px; padding: 13px 14px; border-radius: 14px; background: var(--hl-soft); border: 1px solid var(--hl-line); font-size: 15px; line-height: 1.6; }
+.shot svg { color: var(--hl); margin-top: 1px; width: 22px; height: 22px; }
+.shot b { color: var(--hl); font-weight: 700; }
+.quote { margin-top: 16px; padding-left: 14px; border-left: 3px solid var(--hl); }
+.quote span { display: block; font-size: 13px; color: var(--muted); }
+.quote p { margin-top: 2px; font-size: 18px; font-weight: 600; line-height: 1.5; letter-spacing: .01em; }
+.src { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.src.line { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.src a, .book-tip a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+
+.stamp { margin-top: 18px; padding: 18px 16px; position: relative; }
+.stamp-head { display: flex; align-items: center; gap: 12px; }
+.stamp-head p { flex: 1; font-size: 15px; line-height: 1.6; }
+.sticker { width: 84px; height: 84px; flex: none; border-radius: 18px; object-fit: cover; border: 4px solid #fff; background: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); transform: rotate(7deg); margin: -4px 4px 0 0; }
+.slots { margin-top: 18px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 8px; }
+.slot { aspect-ratio: 1 / 1; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed var(--muted); color: var(--muted); font-size: 13px; opacity: .6; }
+.slot.on { opacity: 1; border: 0; background: var(--hl); color: #0b1430; box-shadow: 0 0 0 4px var(--hl-soft); }
+:root[data-theme=day] .slot.on { color: #fff; }
+.slot svg { width: 20px; height: 20px; stroke-width: 2.25; }
+.prog { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
+.bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; transition: background-color .4s ease; }
+.bar i { display: block; width: 0; height: 100%; border-radius: 999px; background: var(--hl); transition: width .5s ease; }
+.prog b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prog b em { font-style: normal; color: var(--hl); }
+.stamp-tip { margin-top: 10px; min-height: 21px; font-size: 13px; color: var(--muted); }
+
+.hosts { margin: 18px -16px 0; padding: 0 16px 6px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 16px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.hosts::-webkit-scrollbar, .samples::-webkit-scrollbar { display: none; }
+.host { position: relative; display: block; flex: 0 0 76%; aspect-ratio: 3 / 4; border-radius: 20px; overflow: hidden; scroll-snap-align: start; background: #101b3d; box-shadow: var(--shadow); text-align: left; }
+.host img { width: 100%; height: 100%; object-fit: cover; }
+.host::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(6, 12, 32, 0) 40%, rgba(6, 12, 32, .62) 70%, rgba(6, 12, 32, .92) 100%); }
+.host .t { position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 1; color: #fff; }
+.host .t b { display: block; font-size: 18px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
+.host .t span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, .84); }
+.me { margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; text-align: left; }
+.me img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #fff; flex: none; }
+.me .txt { flex: 1; min-width: 0; }
+.me b { display: block; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.me small { display: block; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.me svg { width: 20px; height: 20px; color: var(--muted); }
+
+.trust { margin-top: 44px; padding: 4px 16px; }
+.trust ul { list-style: none; margin: 0; padding: 0; }
+.trust li { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 15px; font-weight: 500; border-bottom: 1px solid var(--line); transition: border-color .4s ease; }
+.trust li:last-child { border-bottom: 0; }
+.trust svg { width: 22px; height: 22px; color: var(--hl); }
+.foot { padding: 24px 20px 0; font-size: 13px; line-height: 1.7; color: var(--muted); text-align: center; }
+
+/* ---------- inner views: shared ---------- */
+.vh h1 { font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; }
+.vh p { margin-top: 6px; color: var(--muted); font-size: 15px; }
+.st { margin-top: 28px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.feed { display: grid; gap: 14px; margin-top: 22px; }
+.feed:empty { margin-top: 0; }
+.feed > .card { min-width: 0; overflow: hidden; overflow-wrap: anywhere; scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 12px); }
+.err { color: var(--err); font-size: 15px; }
+.loading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 16px; color: var(--muted); font-size: 15px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hl); animation: blink .9s infinite; flex: none; }
+@keyframes blink { 50% { opacity: .15; } }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color .4s ease, border-color .4s ease, opacity .2s ease;
+}
+.btn svg { width: 20px; height: 20px; }
+.btn:disabled { opacity: .6; }
+.btn.solid { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  transition: background-color .25s ease, border-color .25s ease, color .25s ease;
+}
+.chip.on { background: var(--blue); color: var(--on-blue); border-color: transparent; font-weight: 600; }
+.submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 17px;
+  font-weight: 700;
+  transition: opacity .2s ease, background-color .4s ease, color .4s ease;
+}
+.submit svg { width: 22px; height: 22px; }
+.submit:disabled { opacity: .55; }
+.field {
+  width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  padding: 11px 14px;
+  background: var(--field);
+  font-size: 16px;
+  line-height: 1.5;
+  transition: background-color .4s ease, border-color .4s ease;
+}
+.field:focus { outline: 2px solid var(--blue); outline-offset: 0; }
+
+/* ---------- snap ---------- */
+.shoot { position: relative; margin-top: 18px; cursor: pointer; }
+.shoot input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.shoot:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.samples { margin: 12px -16px 0; padding: 2px 16px 6px; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 16px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.sample { flex: none; width: 84px; text-align: center; scroll-snap-align: start; }
+.sample img { width: 84px; height: 84px; border-radius: 18px; object-fit: cover; border: 1px solid var(--line-2); background: var(--surface-2); transition: opacity .2s ease, transform .15s ease; }
+.sample:active img { transform: scale(.96); }
+.sample span { display: block; margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+.sample.busy img { opacity: .45; }
+.sample.busy span { color: var(--hl); }
+#sampleErr:empty { display: none; }
+#sampleErr { margin-top: 8px; }
+
+.rc-photo { aspect-ratio: 16 / 10; }
+.rc-photo .seen { position: absolute; left: 44px; right: 44px; bottom: 15px; z-index: 1; font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, .92); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.rc .body { padding: 18px 16px 16px; }
+.rc h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 21px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; }
+.rc h3 > svg { color: var(--hl); }
+.intro { margin-top: 8px; font-size: 15px; line-height: 1.7; }
+.blk { margin-top: 18px; }
+.blk h4 { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.blk h4 svg { width: 18px; height: 18px; }
+.blk .note { display: block; margin-top: 6px; }
+.ask { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ask .field { flex: 1 1 160px; width: auto; min-height: 44px; padding: 9px 14px; }
+.capbox { display: flex; align-items: flex-end; gap: 10px; }
+.capbox .quote { flex: 1; min-width: 0; margin-top: 0; }
+table.menu { border-collapse: collapse; width: 100%; font-size: 15px; }
+table.menu td { border-bottom: 1px dashed var(--line-2); padding: 9px 6px 9px 0; vertical-align: top; }
+table.menu tr:last-child td { border-bottom: 0; }
+table.menu td:last-child { color: var(--blue); padding-right: 0; padding-left: 8px; width: 42%; }
+.recs { display: flex; gap: 6px; flex-wrap: wrap; }
+.stampline { margin-top: 16px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--hl-soft); border: 1px solid var(--hl-line); font-size: 15px; }
+.stampline svg { width: 20px; height: 20px; color: var(--hl); }
+.stampline span { flex: 1; min-width: 0; }
+.stampline button { min-height: 32px; padding: 0 4px; font-weight: 600; color: var(--hl); text-decoration: underline; text-underline-offset: 3px; }
+.poster-out img, .sticker-out img { display: block; }
+.poster-out img { width: 100%; border-radius: 14px; }
+.poster-out { scroll-margin-top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 12px); scroll-margin-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 16px); }
+.sticker-out img { width: 62%; max-width: 260px; border-radius: 16px; margin: 10px auto 6px; }
+.sticker-out .src { text-align: center; }
+
+/* ---------- trip ---------- */
+.tripbox { margin-top: 18px; padding: 14px; }
+.tripbox textarea { display: block; resize: none; }
+.tripbox .chips { margin-top: 10px; }
+.tripbox .submit { margin-top: 14px; }
+#tripErr { margin-top: 8px; }
+.it .th { background: var(--accent); color: var(--on-accent); padding: 14px 16px; font-size: 17px; font-weight: 700; line-height: 1.4; transition: background-color .4s ease, color .4s ease; }
+.it .th .th-t { display: flex; align-items: flex-start; gap: 8px; }
+.it .th svg { width: 22px; height: 22px; margin-top: 1px; }
+.it .th small { display: block; margin-top: 4px; font-weight: 400; font-size: 13px; line-height: 1.5; opacity: .85; }
+.it .sum { padding: 14px 16px; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.7; }
+.acts { padding: 14px 16px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acts .src { flex: 1 1 140px; }
+.todo { margin: 14px 16px 0; background: var(--hl-soft); border: 1px solid var(--hl-line); border-radius: 14px; padding: 12px 14px; font-size: 15px; }
+.todo-h { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.todo-h svg { width: 20px; height: 20px; color: var(--hl); }
+.todo-i { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0 2px; flex-wrap: wrap; }
+.todo-i > span { flex: 1 1 180px; min-width: 0; }
+.why { display: block; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.book-tip { flex-basis: 100%; margin-top: 4px; }
+.day { margin-top: 14px; padding: 16px 16px 14px; border-top: 1px solid var(--line); }
+.day + .day { margin-top: 0; }
+.day h4 { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 4px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.wx { font-size: 13px; color: var(--muted); font-weight: 400; }
+.stop { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-bottom: 1px dashed var(--line-2); font-size: 15px; }
+.stop .tm { font-variant-numeric: tabular-nums; color: var(--blue); font-weight: 700; font-size: 14px; line-height: 24px; }
+.stop .tm b { display: block; font-weight: 700; }
+.stop .tm i { display: block; font-style: normal; font-weight: 400; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.stop .sn { display: flex; align-items: center; gap: 6px; font-size: 16px; line-height: 24px; }
+.stop .sn svg { width: 20px; height: 20px; color: var(--hl); }
+.stop .meta { display: flex; align-items: flex-start; gap: 5px; color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 2px; }
+.stop .meta svg { width: 16px; height: 16px; margin-top: 2px; }
+.stop .bk { color: var(--hl); font-weight: 600; }
+.stop .sa { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; position: relative; }
+.pill::after { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
+.pill svg { width: 16px; height: 16px; }
+.pill.nav { background: var(--blue); color: var(--on-blue); }
+.pill.near { background: var(--hl-soft); color: var(--text); border: 1px solid var(--hl-line); }
+.nearbox { grid-column: 1 / -1; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 6px; transition: background-color .4s ease; }
+.nearbox .chips { margin-bottom: 10px; }
+.nearbox .chip { background: var(--surface); min-height: 36px; padding: 5px 12px; }
+.nearbox .chip.on { background: var(--blue); }
+.nearbox .kwrow { display: flex; gap: 8px; margin-bottom: 8px; }
+.nearbox .kw { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; background: var(--surface); }
+.nearbox .list.loading { padding: 8px 0; }
+.nearbox .poi { padding: 9px 0; border-bottom: 1px dashed var(--line-2); font-size: 15px; }
+.nearbox .poi:last-child { border-bottom: 0; }
+.nearbox .poi a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.acc { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+.acc div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 15px; line-height: 1.65; transition: background-color .4s ease; }
+.acc b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; }
+.acc b.n { display: inline; font-size: inherit; color: var(--text); font-weight: 700; }
+.day > .src { margin-top: 8px; }
+.dec { background: var(--blue-soft); padding: 14px 16px; }
+.dec p { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; font-size: 15px; line-height: 1.55; }
+.dec p svg { width: 20px; height: 20px; color: var(--blue); margin-top: 2px; }
+.dec .ask { margin-top: 10px; }
+.dec-opt { flex: 1 1 140px; display: block; align-self: stretch; min-height: 52px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); text-align: left; }
+.dec-opt b { display: block; font-size: 15px; font-weight: 700; }
+.dec-opt small { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.notes { padding: 12px 16px 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.7; color: var(--muted); }
+
+/* ---------- markdown blocks (chat bubbles, itinerary summary) ---------- */
+.md h3 { font-size: 16px; font-weight: 700; margin: 8px 0 4px; }
+.md p { margin: 0 0 6px; }
+.md p:last-child { margin: 0; }
+.md ul, .md ol { margin: 4px 0 6px 20px; padding: 0; }
+.md li { margin: 2px 0; }
+.md hr { border: 0; border-top: 1px solid var(--line-2); margin: 8px 0; }
+.md blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--hl); background: var(--hl-soft); border-radius: 6px; }
+.md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 6px 0; font-size: 14px; }
+.md th, .md td { border: 1px solid var(--line-2); padding: 4px 8px; }
+.md th { background: var(--blue-soft); }
+.md code { background: var(--blue-soft); padding: 0 4px; border-radius: 4px; font-size: .92em; }
+
+/* ---------- chat ---------- */
+.chatwrap { margin-top: 14px; }
+.msg { display: flex; gap: 8px; margin: 12px 0; align-items: flex-end; }
+.msg.user { flex-direction: row-reverse; }
+.msg .av { width: 32px; height: 32px; border-radius: 50%; flex: none; background: #fff; object-fit: cover; }
+.bubble { min-width: 0; max-width: 86%; padding: 12px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; transition: background-color .4s ease, border-color .4s ease; }
+.msg.bot .bubble { border-bottom-left-radius: 6px; }
+.msg.user .bubble { background: var(--user-bg); color: var(--user-ink); border-color: transparent; border-bottom-right-radius: 6px; white-space: pre-wrap; }
+.bubble .chips { margin-top: 10px; }
+.typing { display: inline-block; width: 7px; height: 14px; background: var(--hl); border-radius: 2px; animation: blink .9s infinite; vertical-align: -2px; }
+.chatbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  z-index: 39;
+  display: none;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--tab-solid);
+  border-top: 1px solid var(--line);
+  transition: background-color .4s ease, border-color .4s ease;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .chatbar { background: var(--tab-bg); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+}
+html[data-view=chat] .chatbar { display: flex; }
+.chatbar textarea { flex: 1; min-width: 0; min-height: 46px; max-height: 120px; resize: none; border-radius: 23px; padding: 10px 16px; }
+.chatbar button { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accent); color: var(--on-accent); transition: opacity .2s ease, background-color .4s ease; }
+.chatbar button:disabled { opacity: .5; }
+.chatbar button svg { width: 22px; height: 22px; }
+
+/* ---------- tab bar ---------- */
+.tabs {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  z-index: 40;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--tab-solid);
+  border-top: 1px solid var(--line);
+  transition: background-color .4s ease, border-color .4s ease;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .tabs { background: var(--tab-bg); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+}
+.tabs button { flex: 1; height: var(--tab-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; line-height: 1.2; color: var(--muted); transition: color .25s ease; }
+.tabs button.dot { position: relative; }
+.tabs button.dot::after { content: ""; position: absolute; top: 9px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: var(--hl); }
+.tabs button[aria-current=page] { color: var(--hl); font-weight: 600; }
+:root[data-theme=day] .tabs button[aria-current=page] { color: var(--accent); }
+
+/* ---------- about sheet ---------- */
+.modal { position: fixed; inset: 0; z-index: 70; display: none; align-items: flex-end; justify-content: center; background: var(--scrim); }
+.modal.show { display: flex; }
+.sheet { position: relative; width: 100%; max-width: 480px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); color: var(--text); border-radius: 24px 24px 0 0; border: 1px solid var(--line); border-bottom: 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, .35); animation: rise .28s ease; }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.sheet-head img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: #fff; flex: none; }
+.sheet-head b { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; }
+.sheet-head button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.sheet-body { padding: 6px 18px calc(28px + env(safe-area-inset-bottom, 0px)); overflow-wrap: anywhere; }
+.sheet-body .lead { margin-top: 10px; font-size: 15px; color: var(--muted); }
+.sheet-body h3 { margin: 24px 0 6px; font-size: 17px; font-weight: 700; line-height: 1.4; }
+.sheet-body .f { margin: 4px 0 8px; font-size: 24px; font-weight: 800; color: var(--hl); letter-spacing: -.01em; }
+.sheet-body .f.s { font-size: 18px; font-weight: 700; }
+.sheet-body p.tx { margin-top: 8px; font-size: 15px; line-height: 1.75; }
+.sheet-body ul { margin: 6px 0 8px 20px; padding: 0; font-size: 15px; line-height: 1.7; }
+.sheet-body li { margin: 5px 0; }
+.sheet-body .loading { padding: 20px 0; }
+.sheet-body .btn { margin-top: 12px; }
+.pillrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pl { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 11px; border-radius: 999px; background: var(--hl-soft); border: 1px solid var(--hl-line); font-size: 13px; }
+
+@media (min-width: 440px) {
+  .acc { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+@media (max-height: 640px) {
+  .hero-top { padding-top: calc(env(safe-area-inset-top, 0px) + 68px); }
+  .hero h1 { font-size: 42px; }
+}
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <img src="/static/avatar.png" alt="汉小豚">
-    <div><h1>拍一拍武汉 · 汉小豚</h1><div class="sub">武汉数命 SPU 城市 AI 接待员 · 中文 / English / 日本語</div></div>
-    <div class="sp"></div>
-    <button class="btn" id="voiceBtn" title="语音播报">🔈</button>
-    <button class="btn" id="aboutBtn">关于我</button>
-  </header>
 
-  <div class="stamps" id="stamps"></div>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.3-2h6l1.3 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.25"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15l-3-1.8-3.5 1.8-3.5-1.8-3 1.8V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M10 13.5L20 4"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7.5h16v3a1.5 1.5 0 0 0 0 3v3H4v-3a1.5 1.5 0 0 0 0-3z"/><path d="M14 8v8" stroke-dasharray="1.5 2.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-metro" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="13" rx="3"/><path d="M6 11h12M9.5 14h.01M14.5 14h.01M9 17l-2 3M15 17l2 3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="10.5" r="2.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.2-2.9 7.3-7 9-4.1-1.7-7-4.8-7-9V6z"/><path d="M9 12l2.2 2.2L15 10"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.5a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 2M12 16.5h.01"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-6l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5v7.5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M9.5 20v-5.5h5V20"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.600M18 6.800a7.500 7.500 0 0 1 0 10.400"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z"/><path d="M16 9.500l4.500 5M20.500 9.500l-4.500 5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M20.500 15l-4.500-4.500L7 19"/></symbol>
+  <symbol id="i-sticker" viewBox="0 0 24 24"><path d="M5 5.500A1.500 1.500 0 0 1 6.500 4h11A1.500 1.500 0 0 1 19 5.500V13l-6 7H6.500A1.500 1.500 0 0 1 5 18.500z"/><path d="M19 13h-4.500a1.500 1.500 0 0 0-1.500 1.500V20"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.500" width="16" height="14" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M12 3.500l6.500 16-6.500-3.500-6.500 3.500z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.500l8.500 14.500h-17z"/><path d="M12 10v4M12 16.500h.01"/></symbol>
+  <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M4 11.500h16a8 8 0 0 1-16 0z"/><path d="M9.500 4.500c0 1.500 1.500 1.500 1.500 3M13.500 4.500c0 1.500 1.500 1.500 1.500 3"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6.500 13.500L12 19l5.500-5.500"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
 
-  <div class="hero">
-    <button class="big cam">📷 拍一拍<small>拍景点、文物、一碗吃的、菜单</small><input type="file" accept="image/*" capture="environment" id="file"></button>
-    <button class="big trip" id="tripBtn">🗺️ 排行程<small>说一句，给你一张确定的行程单</small></button>
-  </div>
-  <div class="tripbox" id="tripbox">
-    <textarea id="tripText" rows="2" placeholder="例如：下周末两天带孩子，想去黄鹤楼"></textarea>
-    <div class="chips" id="chips">
-      <span class="chip">下周末两天带孩子，想去黄鹤楼</span>
-      <span class="chip">国庆三天，喜欢博物馆和美食</span>
-      <span class="chip">明天一天，第一次来武汉</span>
-      <span class="chip">12月中旬三天，情侣，想拍照</span>
+<header class="top">
+  <button type="button" class="top-brand" data-about="" aria-label="关于汉小豚">
+    <img src="/static/avatar.png" alt="">
+    <span>汉小豚</span>
+  </button>
+  <div class="top-ctl">
+    <button type="button" class="ibtn" id="voiceBtn" aria-pressed="false" aria-label="语音播报" title="语音播报">
+      <svg class="i off-ic" aria-hidden="true"><use href="#i-mute"/></svg>
+      <svg class="i on-ic" aria-hidden="true"><use href="#i-vol"/></svg>
+    </button>
+    <div class="seg" role="group" aria-label="切换主题">
+      <button type="button" data-t="night" aria-pressed="true">夜景</button>
+      <button type="button" data-t="day" aria-pressed="false">明亮</button>
     </div>
-    <div class="row"><button class="primary" id="tripGo">生成行程单</button></div>
   </div>
+</header>
 
-  <div id="feed">
-    <div class="card"><div class="body">
-      <h3>你好，我是汉小豚 🐬</h3>
-      <div class="intro">一只住在长江里的小江豚，现在是武汉数命 SPU 社区的城市接待员。到了武汉，举起手机拍一拍，我告诉你这是什么、怎么拍、吃什么；还没出发，告诉我几天几个人，我给你一张能照着走的行程单。</div>
-      <div class="chips">
-        <span class="chip q">介绍一下武汉</span><span class="chip q">数命 SPU 社区是什么？</span><span class="chip q">SAIG 大赛怎么报名？</span><span class="chip q">What should I eat in Wuhan?</span>
+<div class="page">
+
+  <!-- ================= 首页 ================= -->
+  <section class="view" id="v-home" aria-label="首页">
+    <header class="hero">
+      <img class="hero-img night" src="/static/gen/kv_wuhan.png" alt="">
+      <img class="hero-img day" src="/static/gen/bg_dawn_bridge.png" alt="">
+      <span class="hero-cap">AI 生成示意图</span>
+
+      <div class="hero-top">
+        <div class="brand">
+          <img src="/static/avatar.png" alt="汉小豚">
+          <span>汉小豚 · 武汉数命 SPU 城市 AI 接待员</span>
+        </div>
+        <h1>拍一拍武汉</h1>
+        <p class="sub">到武汉不用做攻略。举起手机拍一拍，我就接待你。</p>
       </div>
-    </div></div>
-  </div>
 
-  <div class="chatwrap" id="chat"></div>
-  <form class="chat" id="form">
-    <textarea id="input" rows="1" placeholder="也可以直接问我…（Enter 发送）"></textarea>
-    <button class="primary" id="send">发送</button>
-  </form>
-  <div class="foot">知识来源：SAIG S01 官方素材包（《2026 武汉旅游产品手册》《武汉概览》《数命 SPU 社区说明》等）。票价与开放时间以官方当日公告为准。</div>
+      <div class="hero-bottom">
+        <button type="button" class="cta primary" data-go="snap">
+          <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg></span>
+          <span class="txt"><b>拍一拍</b><small>拍景点、文物、小吃、菜单</small></span>
+          <svg class="i arr" aria-hidden="true"><use href="#i-right"/></svg>
+        </button>
+        <button type="button" class="cta glass" data-go="trip">
+          <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-route"/></svg></span>
+          <span class="txt"><b>排行程</b><small>说一句话，给你一张能照着走的行程单</small></span>
+          <svg class="i arr" aria-hidden="true"><use href="#i-right"/></svg>
+        </button>
+        <div class="hint" aria-hidden="true"><svg class="i"><use href="#i-down"/></svg></div>
+      </div>
+    </header>
+
+    <main>
+      <section class="sec">
+        <h2>它能帮你做什么</h2>
+        <div class="feats">
+          <div class="card feat">
+            <span class="fi"><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg></span>
+            <div><h3>拍什么，讲什么</h3><p>票价、开放时间、最佳机位、朋友圈文案</p></div>
+          </div>
+          <div class="card feat">
+            <span class="fi"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg></span>
+            <div><h3>一句话，出行程单</h3><p>查天气、避闭馆、按距离排序，算好时间账和费用账</p></div>
+          </div>
+          <div class="card feat">
+            <span class="fi"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg></span>
+            <div><h3>会办事</h3><p>一键导航、找附近小吃和厕所、预约提醒、加到日历</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2>拍到黄鹤楼，它会这样回答</h2>
+        <article class="card ex">
+          <div class="ex-photo">
+            <img src="/static/gen/kv_wuhan.png" alt="" loading="lazy">
+            <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+            <span class="cap">AI 生成示意图</span>
+          </div>
+          <div class="ex-body">
+            <div class="ex-name">
+              <h3>黄鹤楼公园</h3>
+              <span class="tag">景点</span>
+              <span class="tag demo">示例</span>
+            </div>
+            <div class="rows">
+              <div class="row"><span class="k"><svg class="i" aria-hidden="true"><use href="#i-ticket"/></svg>票价</span><span class="v">70 元/人</span></div>
+              <div class="row"><span class="k"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>开放</span><span class="v">08:30—18:00</span></div>
+              <div class="row"><span class="k"><svg class="i" aria-hidden="true"><use href="#i-metro"/></svg>地铁</span><span class="v">5 号线司门口黄鹤楼站</span></div>
+            </div>
+            <div class="shot">
+              <svg class="i" aria-hidden="true"><use href="#i-camera"/></svg>
+              <span><b>怎么拍：</b>站在斗级营，把楼和老街一起收进画面</span>
+            </div>
+            <div class="quote"><span>朋友圈文案</span><p>登楼望江，武汉在脚下</p></div>
+            <p class="src line">出处：《2026 武汉旅游产品手册》p.6</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="sec" id="stampSec">
+        <h2>打卡集章</h2>
+        <div class="card stamp">
+          <div class="stamp-head">
+            <p>拍到一处，盖一个章，还能领一枚 Q 版贴纸</p>
+            <img class="sticker" src="/static/gen/stickers/7a99e185113847fb.png" alt="汉小豚 Q 版贴纸" loading="lazy" onerror="this.remove()">
+          </div>
+          <div class="slots" id="slots" aria-label="集章进度 0 / 12"></div>
+          <div class="prog">
+            <span class="bar"><i id="stampBar"></i></span>
+            <b><em id="stampNum">0</em> / <span id="stampAll">12</span></b>
+          </div>
+          <p class="stamp-tip" id="stampTip" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2>认识一下主办方</h2>
+        <div class="hosts">
+          <button type="button" class="host" data-about="community">
+            <img src="/static/gen/bg_zhiminli.png" alt="" loading="lazy">
+            <span class="t"><b>数命 SPU 社区</b><span>江岸智民里 · 光谷创新天地</span></span>
+          </button>
+          <button type="button" class="host" data-about="saig">
+            <img src="/static/gen/bg_jianghanguan.png" alt="" loading="lazy">
+            <span class="t"><b>SAIG 数命 SPU 国际 AI 大赛</b><span>奖金池 100 万美元 · 线下赛 12-18</span></span>
+          </button>
+        </div>
+        <button type="button" class="card me" data-about="">
+          <img src="/static/avatar.png" alt="">
+          <span class="txt"><b>关于我</b><small>汉小豚是谁，SPU 是什么，我是怎么被做出来的</small></span>
+          <svg class="i" aria-hidden="true"><use href="#i-right"/></svg>
+        </button>
+      </section>
+
+      <div class="sec" style="padding-top:0">
+        <div class="card trust">
+          <ul>
+            <li><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>事实只来自官方素材包</li>
+            <li><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>不认识就说不认识</li>
+            <li><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>拿不准先问你</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="foot">资料来源：SAIG S01 官方素材包。票价与开放时间以景区当日公告为准。</p>
+    </main>
+  </section>
+
+  <!-- ================= 拍一拍 ================= -->
+  <section class="view inner" id="v-snap" aria-label="拍一拍">
+    <div class="vh">
+      <h1>拍一拍</h1>
+      <p>拍景点、文物、小吃、菜单、海报，我来讲</p>
+    </div>
+    <div class="cta primary shoot">
+      <span class="ico"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg></span>
+      <span class="txt"><b>拍照或选照片</b><small>相机、相册都可以，单张 5MB 以内</small></span>
+      <svg class="i arr" aria-hidden="true"><use href="#i-right"/></svg>
+      <input type="file" accept="image/*" id="file" aria-label="拍照或从相册选一张照片">
+    </div>
+
+    <h2 class="st">没有照片？试试这些</h2>
+    <div class="samples" id="samples"></div>
+    <p class="err" id="sampleErr" role="alert"></p>
+
+    <div class="feed" id="snapFeed" aria-live="polite"></div>
+    <p class="foot">讲解来自 SAIG S01 官方素材包，手册没写的我会明说。票价与开放时间以景区当日公告为准。</p>
+  </section>
+
+  <!-- ================= 行程 ================= -->
+  <section class="view inner" id="v-trip" aria-label="排行程">
+    <div class="vh">
+      <h1>排行程</h1>
+      <p>说一句话，给你一张能照着走的行程单</p>
+    </div>
+    <div class="card tripbox" id="tripbox">
+      <textarea class="field" id="tripText" rows="3" maxlength="200" placeholder="例如：下周末两天带孩子，想去黄鹤楼" aria-label="说一句你的出行需求"></textarea>
+      <div class="chips" id="chips">
+        <button type="button" class="chip">下周末两天带孩子，想去黄鹤楼</button>
+        <button type="button" class="chip">国庆三天，喜欢博物馆和美食</button>
+        <button type="button" class="chip">明天一天，第一次来武汉</button>
+        <button type="button" class="chip">12月中旬三天，情侣，想拍照</button>
+      </div>
+      <button type="button" class="submit" id="tripGo"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg>生成行程单</button>
+      <p class="err" id="tripErr" role="alert" hidden></p>
+    </div>
+
+    <div class="feed" id="tripFeed" aria-live="polite"></div>
+    <p class="foot">日期、天气、闭馆和两本账由程序计算，景点事实来自官方手册。出发前以景区当日公告为准。</p>
+  </section>
+
+  <!-- ================= 问问 ================= -->
+  <section class="view inner" id="v-chat" aria-label="问问">
+    <div class="vh">
+      <h1>问问</h1>
+      <p>武汉、社区、SPU、SAIG，想到什么问什么。中文 / English / 日本語</p>
+    </div>
+    <div class="chatwrap" id="chatList">
+      <div class="msg bot">
+        <img class="av" src="/static/avatar.png" alt="">
+        <div class="bubble md">
+          <p><b>你好，我是汉小豚</b></p>
+          <p>一只住在长江里的小江豚，现在是武汉数命 SPU 社区的城市接待员。到了武汉，举起手机拍一拍，我告诉你这是什么、怎么拍、吃什么；还没出发，告诉我几天几个人，我给你一张能照着走的行程单。</p>
+          <div class="chips">
+            <button type="button" class="chip q">介绍一下武汉</button>
+            <button type="button" class="chip q">数命 SPU 社区是什么？</button>
+            <button type="button" class="chip q">SAIG 大赛怎么报名？</button>
+            <button type="button" class="chip q">What should I eat in Wuhan?</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
-<div class="modal" id="about"><div class="sheet" id="aboutBody"></div></div>
+<form class="chatbar" id="form" autocomplete="off">
+  <textarea class="field" id="input" rows="1" maxlength="2000" placeholder="直接问我…（Enter 发送）" aria-label="输入问题"></textarea>
+  <button type="submit" id="send" aria-label="发送"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg></button>
+</form>
+
+<nav class="tabs" aria-label="主导航">
+  <button type="button" data-go="home" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>首页</button>
+  <button type="button" data-go="snap"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg>拍一拍</button>
+  <button type="button" data-go="trip"><svg class="i" aria-hidden="true"><use href="#i-route"/></svg>行程</button>
+  <button type="button" data-go="chat"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>问问</button>
+</nav>
+
+<div class="modal" id="about" role="dialog" aria-modal="true" aria-label="关于我">
+  <div class="sheet" id="aboutSheet">
+    <div class="sheet-head">
+      <img src="/static/avatar.png" alt="">
+      <b>关于我</b>
+      <button type="button" id="closeAbout" aria-label="关闭"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sheet-body" id="aboutBody"></div>
+  </div>
+</div>
 
 <script>
 const $ = s => document.querySelector(s);
-const feed = $('#feed'), chat = $('#chat'), form = $('#form'), input = $('#input'), sendBtn = $('#send');
-let history = []; let busy = false; let voiceOn = false;
+const root = document.documentElement;
+const snapFeed = $('#snapFeed'), tripFeed = $('#tripFeed');
+const chat = $('#chatList'), form = $('#form'), input = $('#input'), sendBtn = $('#send');
+let chatLog = []; let busy = false; let voiceOn = false;
 try { voiceOn = localStorage.getItem('voice') === '1'; } catch(e) {}
-$('#voiceBtn').classList.toggle('on', voiceOn);
 
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function el(html){ const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
-function scrollTo(node){ setTimeout(() => node.scrollIntoView({behavior:'smooth', block:'start'}), 50); }
+function ic(name){ return `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
+// 服务端给的地址只放进 href/src：只放行 http(s)、站内路径、本地 blob 和图片 data，其余一律变成 #
+function safeUrl(u){ u = String(u ?? '').trim(); return /^(https?:\/\/|\/(?!\/)|blob:|data:image\/)/i.test(u) ? esc(u) : '#'; }
+// 复制：先走 Clipboard API，被拒绝（非 https、无权限、微信内置浏览器）再退回 execCommand；返回是否真的复制成功
+async function copyText(t){
+  try { if (navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(String(t ?? '')); return true; } } catch(e){}
+  try {
+    const ta = document.createElement('textarea'); ta.value = String(t ?? ''); ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return !!ok;
+  } catch(e){ return false; }
+}
+function scrollToNode(node){ setTimeout(() => node.scrollIntoView({behavior:'smooth', block:'start'}), 50); }
+// 非 2xx：取服务端给的人话（{error} / {detail}，如限流 429）
+async function httpError(r){
+  let m = 'HTTP ' + r.status;
+  try{
+    const j = await r.json(); const x = j.error || j.detail;
+    if (typeof x === 'string' && x) m = x;
+    else if (Array.isArray(x) && x.length) m = x.map(i => (i && i.msg) || '').filter(Boolean).join('；') || m;
+  }catch(_){}
+  const e = new Error(m); e.server = true; return e;
+}
+
+/* ---------- 主题 ---------- */
+function applyTheme(t, save){
+  if (t !== 'day' && t !== 'night') t = 'night';
+  root.setAttribute('data-theme', t);
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t ? 'true' : 'false'));
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', t === 'day' ? '#f7f4ee' : '#0b1430');
+  if (save){ try { localStorage.setItem('theme', t); } catch(e){} }
+}
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.t, true)));
+applyTheme(root.getAttribute('data-theme'), false);
+// ?t= 只生效这一次：用完就从地址里拿掉，刷新后回到用户自己存的主题
+try { const u = new URL(location.href); if (u.searchParams.has('t')){ u.searchParams.delete('t'); window.history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch(e){}
+
+/* ---------- 四个页面：底部标签 + location.hash ---------- */
+const VIEWS = ['home', 'snap', 'trip', 'chat'];
+let curView = root.getAttribute('data-view') || 'home';
+function syncChatBar(){ const h = form.offsetHeight; if (h) root.style.setProperty('--cb', h + 'px'); }
+function show(v){
+  if (!VIEWS.includes(v)) v = 'home';
+  const changed = v !== curView; curView = v;
+  root.setAttribute('data-view', v);
+  document.querySelectorAll('.tabs button').forEach(b => { if (b.dataset.go === v){ b.setAttribute('aria-current', 'page'); b.classList.remove('dot'); } else b.removeAttribute('aria-current'); });
+  if (changed){ window.scrollTo(0, 0); if (v === 'chat') syncChatBar(); if (v === 'home') renderStamps(); }
+}
+// 结果出来时用户已经切到别的页面：在对应的底部标签上点一个小圆点，切过去就清掉
+function flagTab(v){ if (v !== curView){ const b = document.querySelector(`.tabs button[data-go="${v}"]`); if (b) b.classList.add('dot'); } }
+function go(v){
+  if (!VIEWS.includes(v)) v = 'home';
+  show(v);
+  if (location.hash !== '#' + v && !(v === 'home' && !location.hash)) location.hash = v;
+}
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (!g) return;
+  if (g.dataset.go === curView && g.closest('.tabs')) window.scrollTo({top: 0, behavior: 'smooth'}); else go(g.dataset.go);
+});
 
 /* ---------- 盖章 ---------- */
 const STAMP_SET = [['huanghelougongyuan','黄鹤楼'],['hubeishengbowuguan','省博'],['wuhanchangjiangdaqiao','大桥'],['jianghanguanbowuguan','江汉关'],['donghufengjingqu','东湖'],['tanhualinlishiwenhuajieq','昙华林'],['hankoujiangtan','江滩'],['jianghanlubuxingjie','江汉路'],['lihuangpilubuxingjie','黎黄陂路'],['chuhehanjie','汉街'],['zhiminli','智民里'],['saig','SAIG']];
-function stamps(){ try { return JSON.parse(localStorage.getItem('stamps') || '[]'); } catch(e){ return []; } }
+function stamps(){ try { const v = JSON.parse(localStorage.getItem('stamps') || '[]'); return Array.isArray(v) ? v : []; } catch(e){ return []; } }
+function stampCount(){ const got = stamps(); return STAMP_SET.filter(([id]) => got.includes(id)).length; }
 function renderStamps(){
-  const got = stamps();
-  $('#stamps').innerHTML = `<span>打卡 ${got.length}/${STAMP_SET.length}</span>` + STAMP_SET.map(([id, name]) => `<span class="s ${got.includes(id) ? 'on' : ''}" title="${name}">${got.includes(id) ? '🐬' : ''}</span>`).join('');
+  const got = stamps(), have = stampCount(), box = $('#slots');
+  box.innerHTML = STAMP_SET.map(([id, name], i) => got.includes(id)
+    ? `<button type="button" class="slot on" title="${esc(name)}" aria-label="${esc(name)}，已打卡" data-n="${esc(name)}" data-on="1">${ic('check')}</button>`
+    : `<button type="button" class="slot" title="${esc(name)}" aria-label="${esc(name)}，还没打卡" data-n="${esc(name)}">${i + 1}</button>`).join('');
+  box.setAttribute('aria-label', `集章进度 ${have} / ${STAMP_SET.length}`);
+  $('#stampBar').style.width = (have / STAMP_SET.length * 100) + '%';
+  $('#stampNum').textContent = have; $('#stampAll').textContent = STAMP_SET.length;
+  const extra = got.length - have;
+  $('#stampTip').textContent = extra > 0 ? `另外还拍到了 ${extra} 处手册里的地方` : '';
 }
-function earn(id){ if (!id) return; const got = stamps(); if (!got.includes(id)){ got.push(id); try{ localStorage.setItem('stamps', JSON.stringify(got)); }catch(e){} renderStamps(); } }
+function earn(id){
+  if (!id) return false;
+  const got = stamps();
+  if (got.includes(id)) return false;
+  got.push(id); try{ localStorage.setItem('stamps', JSON.stringify(got)); }catch(e){}
+  renderStamps(); return true;
+}
+$('#slots').addEventListener('click', e => { const s = e.target.closest('.slot'); if (s) $('#stampTip').textContent = `${s.dataset.n}：${s.dataset.on ? '已打卡' : '还没打卡，去拍一张'}`; });
 renderStamps();
 
 /* ---------- 拍一拍 ---------- */
 let lastFile = null;
+const SAMPLES = [['huanghelou','黄鹤楼'],['bianzhong','编钟'],['reganmian','热干面'],['menu','菜单'],['food1','老街'],['cat','一只猫'],['poster_community','社区海报'],['poster_saig','赛事海报']];
+const TYPE_NAME = {landmark:'景点', relic:'文物', food:'美食', menu:'菜单', poster:'海报'};
+$('#samples').innerHTML = SAMPLES.map(([id, name]) => `<button type="button" class="sample" data-s="${esc(id)}"><img src="/static/samples/${esc(id)}_t.jpg" alt="" width="84" height="84" loading="lazy"><span>${esc(name)}</span></button>`).join('');
+$('#samples').addEventListener('click', e => { const b = e.target.closest('.sample'); if (b) trySample(b); });
+async function trySample(btn){
+  if (btn.classList.contains('busy')) return;
+  const id = btn.dataset.s; if (!SAMPLES.some(s => s[0] === id)) return;
+  const box = $('#sampleErr'); box.textContent = '';
+  btn.classList.add('busy');
+  try{
+    const r = await fetch(`/static/samples/${id}.jpg`);
+    if (!r.ok) throw await httpError(r);
+    const blob = await r.blob();
+    await see(new File([blob], id + '.jpg', {type: blob.type || 'image/jpeg'}), '', null, `/static/samples/${id}.jpg`);
+  }catch(err){ box.textContent = '示例图没取到：' + err.message; }
+  finally{ btn.classList.remove('busy'); }
+}
 $('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) see(f); e.target.value = ''; });
-async function see(file, hint = '', replace = null){
+function photoHtml(url, seen){
+  return `<div class="rc-photo"><img src="${safeUrl(url)}" alt=""><i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i><span class="seen">${seen}</span></div>`;
+}
+const FEED_MAX = 12;   // 只留最近 12 张卡：更早的卡连同它占着的 blob URL 一起放掉，连拍多张不涨内存
+async function see(file, hint = '', replace = null, src = ''){
   lastFile = file;
-  const url = URL.createObjectURL(file);
-  const card = replace || el(`<div class="card"></div>`);
-  card.innerHTML = `<div class="ph"><img src="${url}"><div class="t">汉小豚在看…</div></div><div class="loading"><span class="dot"></span>识别中，再对照手册查资料</div>`;
-  if (!replace){ feed.appendChild(card); scrollTo(card); }
+  const url = (replace && replace._file === file && replace._url) || src || URL.createObjectURL(file);
+  const card = replace || el(`<article class="card rc"></article>`);
+  card._file = file; card._url = url;
+  card.innerHTML = photoHtml(url, '汉小豚在看…') + `<div class="loading"><span class="dot"></span>识别中，再对照手册查资料</div>`;
+  if (!replace){
+    snapFeed.prepend(card); go('snap'); scrollToNode(card);
+    while (snapFeed.children.length > FEED_MAX){ const old = snapFeed.lastElementChild; if (String(old._url || '').startsWith('blob:')) URL.revokeObjectURL(old._url); old.remove(); }
+  }
   const fd = new FormData(); fd.append('image', file, file.name || 'photo.jpg'); if (hint) fd.append('hint', hint);
   try{
     const r = await fetch('/api/see', {method:'POST', body: fd});
-    if (!r.ok){ let m = 'HTTP ' + r.status; try{ const j = await r.json(); m = j.error || j.detail || m; }catch(_){} throw new Error(m); }
+    if (!r.ok) throw await httpError(r);
     renderSee(card, await r.json(), url, file);
-  }catch(err){ card.querySelector('.loading').innerHTML = `<span class="err">识别失败：${esc(err.message)}</span>`; }
+  }catch(err){
+    const box = card.querySelector('.loading');
+    if (box){
+      box.innerHTML = `<span class="err">识别失败：${esc(err.message)}</span><button type="button" class="mini retry">再试一次</button>`;
+      box.querySelector('.retry').onclick = () => see(file, hint, card);
+    }
+  }
+  flagTab('snap');
 }
 function renderSee(card, d, url, file){
-  const seen = d.seen ? `${esc(d.seen.type)}${d.seen.candidates && d.seen.candidates[0] ? ' · 看到：' + esc(d.seen.candidates[0][0]) : ''}` : '';
-  let h = `<div class="ph"><img src="${url}"><div class="t">${seen}</div></div><div class="body">`;
+  const seen = d.seen ? `${esc(TYPE_NAME[d.seen.type] || d.seen.type)}${d.seen.candidates && d.seen.candidates[0] ? ' · 看到：' + esc(d.seen.candidates[0][0]) : ''}` : '';
+  let h = photoHtml(url, seen) + `<div class="body">`;
   if (d.kind === 'unknown'){
-    h += `<h3>🤔 没认出来</h3><div class="intro">${esc(d.message)}</div><div class="ask"><input class="chip" id="tell" placeholder="告诉我这是哪里" style="min-width:160px"><button class="mini" id="tellGo">告诉它</button></div></div>`;
-    card.innerHTML = h; card.querySelector('#tellGo').onclick = () => see(file, card.querySelector('#tell').value, card); return;
+    h += `<h3>${ic('help')}没认出来</h3><div class="intro">${esc(d.message)}</div><div class="ask"><input class="field tell" placeholder="告诉我这是哪里" maxlength="100" aria-label="告诉我这是哪里"><button type="button" class="mini tell-go">告诉它</button></div></div>`;
+    card.innerHTML = h;
+    const tell = card.querySelector('.tell'), tg = () => see(file, tell.value, card);
+    card.querySelector('.tell-go').onclick = tg;
+    tell.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); tg(); } };
+    return;
   }
   if (d.kind === 'ask'){
-    h += `<h3>🤔 ${esc(d.question)}</h3><div class="ask">${d.options.map(o => `<button class="mini opt">${esc(o)}</button>`).join('')}</div></div>`;
-    card.innerHTML = h; card.querySelectorAll('.opt').forEach(b => b.onclick = () => see(file, '这是' + b.textContent, card)); return;
+    h += `<h3>${ic('help')}<span>${esc(d.question)}</span></h3><div class="ask">${(d.options || []).map(o => `<button type="button" class="mini opt" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+    card.innerHTML = h; card.querySelectorAll('.opt').forEach(b => b.onclick = () => see(file, '这是' + b.dataset.o, card)); return;
   }
-  const typeName = {landmark:'景点', relic:'文物', food:'美食', menu:'菜单', poster:'海报'}[d.type] || d.type;
-  h += `<h3>${esc(d.name)} <span class="tag">${typeName}</span>${d.confidence ? `<span class="tag gold">${Math.round(d.confidence*100)}%</span>` : ''}</h3>`;
+  const typeName = TYPE_NAME[d.type] || d.type;
+  h += `<h3><span>${esc(d.name)}</span><span class="tag">${esc(typeName)}</span>${d.confidence ? `<span class="tag gold">${Math.round(d.confidence * 100)}%</span>` : ''}</h3>`;
   if (d.intro) h += `<div class="intro">${esc(d.intro)}</div>`;
   if (d.type === 'menu' && d.menu && d.menu.items && d.menu.items.length){
-    h += `<div class="sec"><h4>菜单翻译</h4><table class="menu">${d.menu.items.map(i => `<tr><td><b>${esc(i.zh)}</b>${i.price ? ` <span class="src">${esc(i.price)}</span>` : ''}<br><span class="src">${esc(i.note)}</span></td><td>${esc(i.tr)}</td></tr>`).join('')}</table></div>`;
-    if (d.menu.recommend && d.menu.recommend.length) h += `<div class="sec"><h4>推荐点</h4><div>${d.menu.recommend.map(r => `<span class="tag gold">${esc(r)}</span>`).join(' ')}</div></div>`;
-  } else if (d.type === 'menu' && d.menu_lines && d.menu_lines.length) h += `<div class="sec"><h4>菜单上读到</h4>${d.menu_lines.map(esc).join('<br>')}</div>`;
-  const f = d.facts || {}; const rows = [['地址', f.address], ['票价', f.ticket], ['开放', f.hours], ['地铁', f.metro]].filter(x => x[1]);
-  if (rows.length) h += `<div class="facts">${rows.map(([k, v]) => `<b>${k}</b><span>${esc(v)}</span>`).join('')}</div>`;
-  if (d.spots && d.spots.length) h += `<div class="sec"><h4>📸 这里怎么拍</h4>${d.spots.map(s => `<div class="spot">${esc(s.angle)}${s.time ? ' · ' + esc(s.time) : ''}${s.source_page ? ` <span class="src">（手册 p.${s.source_page}）</span>` : ''}</div>`).join('')}</div>`;
-  if (d.tips_hint) h += `<div class="sec"><h4>📷 这张照片</h4><div class="spot">${esc(d.tips_hint)}</div></div>`;
-  if (d.caption) h += `<div class="sec"><h4>朋友圈文案</h4><div class="cap"><span>${esc(d.caption)}</span><button class="mini copy">复制</button></div></div>`;
-  if (['landmark', 'relic', 'food', 'poster'].includes(d.type)) h += `<div class="sec"><button class="btn poster-btn">🖼️ 保存打卡海报</button> <span class="src">合成一张带讲解和盖章的图，直接发朋友圈</span></div>`;
-  if (d.sticker) h += `<div class="sec"><button class="btn sticker-btn">🐬 领 Q 版打卡贴纸</button> <span class="src">汉小豚和「${esc(d.name)}」的合影贴纸</span><div class="sticker-out"></div></div>`;
-  if (d.related && d.related.length) h += `<div class="sec"><h4>顺路还能去</h4><div class="chips">${d.related.map(r => `<span class="chip q">${esc(r)}怎么样？</span>`).join('')}</div></div>`;
-  if (d.type === 'poster') h += `<div class="sec"><div class="chips"><span class="chip q">${d.topic === 'saig' ? 'SAIG 大赛怎么报名？' : '数命 SPU 社区怎么参与？'}</span><span class="chip about">关于我</span></div></div>`;
-  if (d.source_pages && d.source_pages.length) h += `<div class="src">出处：《2026 武汉旅游产品手册》p.${d.source_pages.join(', ')}</div>`;
-  if (d.warnings) h += `<div class="src">${d.warnings.map(esc).join('；')}</div>`;
+    h += `<div class="blk"><h4>${ic('receipt')}菜单翻译</h4><table class="menu">${d.menu.items.map(i => `<tr><td><b>${esc(i.zh)}</b>${i.price ? ` <span class="src">${esc(i.price)}</span>` : ''}<br><span class="src">${esc(i.note)}</span></td><td>${esc(i.tr)}</td></tr>`).join('')}</table></div>`;
+    if (d.menu.recommend && d.menu.recommend.length) h += `<div class="blk"><h4>${ic('check')}推荐点</h4><div class="recs">${d.menu.recommend.map(r => `<span class="tag gold">${esc(r)}</span>`).join('')}</div></div>`;
+  } else if (d.type === 'menu' && d.menu_lines && d.menu_lines.length) h += `<div class="blk"><h4>${ic('receipt')}菜单上读到</h4>${d.menu_lines.map(esc).join('<br>')}</div>`;
+  const f = d.facts || {}; const rows = [['地址', f.address, 'pin'], ['票价', f.ticket, 'ticket'], ['开放', f.hours, 'clock'], ['地铁', f.metro, 'metro']].filter(x => x[1]);
+  if (rows.length) h += `<div class="rows">${rows.map(([k, v, i]) => `<div class="row"><span class="k">${ic(i)}${k}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>`;
+  if (d.spots && d.spots.length) h += `<div class="blk"><h4>${ic('camera')}这里怎么拍</h4>${d.spots.map(s => `<div class="shot">${ic('camera')}<span>${esc(s.angle)}${s.time ? ' · ' + esc(s.time) : ''}${s.source_page ? ` <span class="src">（手册 p.${esc(s.source_page)}）</span>` : ''}</span></div>`).join('')}</div>`;
+  if (d.tips_hint) h += `<div class="blk"><h4>${ic('image')}这张照片</h4><div class="shot">${ic('scan')}<span>${esc(d.tips_hint)}</span></div></div>`;
+  if (d.caption) h += `<div class="blk capbox"><div class="quote"><span>朋友圈文案</span><p>${esc(d.caption)}</p></div><button type="button" class="mini copy">复制</button></div>`;
+  if (['landmark', 'relic', 'food', 'poster'].includes(d.type)) h += `<div class="blk"><button type="button" class="btn poster-btn">${ic('image')}<span>保存打卡海报</span></button><span class="src note">合成一张带讲解和盖章的图，直接发朋友圈</span></div>`;
+  if (d.sticker) h += `<div class="blk"><button type="button" class="btn sticker-btn">${ic('sticker')}<span>领 Q 版打卡贴纸</span></button><span class="src note">汉小豚和「${esc(d.name)}」的合影贴纸</span><div class="sticker-out"></div></div>`;
+  if (d.related && d.related.length) h += `<div class="blk"><h4>${ic('route')}顺路还能去</h4><div class="chips">${d.related.map(r => `<button type="button" class="chip q">${esc(r)}怎么样？</button>`).join('')}</div></div>`;
+  if (d.type === 'poster') h += `<div class="blk"><div class="chips"><button type="button" class="chip q">${d.topic === 'saig' ? 'SAIG 大赛怎么报名？' : '数命 SPU 社区怎么参与？'}</button><button type="button" class="chip about">关于我</button></div></div>`;
+  if (d.source_pages && d.source_pages.length) h += `<div class="src line">出处：《2026 武汉旅游产品手册》p.${d.source_pages.map(esc).join(', ')}</div>`;
+  if (d.warnings && d.warnings.length) h += `<div class="src line">${d.warnings.map(esc).join('；')}</div>`;
   h += '</div>';
   card.innerHTML = h;
-  const cp = card.querySelector('.copy'); if (cp) cp.onclick = () => { navigator.clipboard?.writeText(d.caption); cp.textContent = '已复制'; };
-  if (d.stamp && d.stamp.earned) earn(d.stamp.id);
+  const cp = card.querySelector('.copy'); if (cp) cp.onclick = async () => { cp.textContent = (await copyText(d.caption)) ? '已复制' : '长按文字复制'; };
+  if (d.stamp && d.stamp.earned && d.stamp.id){
+    const fresh = earn(d.stamp.id);
+    const line = el(`<div class="stampline">${ic('check')}<span>${fresh ? '盖章成功' : '这里已经盖过章'} · 集章 ${stampCount()} / ${STAMP_SET.length}</span><button type="button">看集章</button></div>`);
+    line.querySelector('button').onclick = () => { go('home'); scrollToNode($('#stampSec')); };
+    card.querySelector('.body').appendChild(line);
+  }
   const pb = card.querySelector('.poster-btn'); if (pb) pb.onclick = () => makePoster(card, d, url);
   const sb = card.querySelector('.sticker-btn'); if (sb) sb.onclick = () => makeSticker(card, d);
   speak((d.name || '') + '。' + (d.intro || ''));
@@ -254,63 +1161,52 @@ function wrapText(ctx, text, maxW, maxLines){
   return lines;
 }
 async function makePoster(card, d, url){
-  const W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d');
-  const load = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
-  const photo = await load(url);
-  let avatar = null; try { avatar = await load('/static/avatar.png'); } catch(e){}
-  // 照片 cover 填满上 72%
-  const ph = Math.round(H * 0.72);
-  const s = Math.max(W / photo.width, ph / photo.height);
-  const dw = photo.width * s, dh = photo.height * s;
-  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(photo, (W - dw) / 2, (ph - dh) / 2, dw, dh);
-  // 照片底部渐变压暗，名字放在上面
-  const g = ctx.createLinearGradient(0, ph - 260, 0, ph); g.addColorStop(0, 'rgba(15,23,42,0)'); g.addColorStop(1, 'rgba(15,23,42,0.92)');
-  ctx.fillStyle = g; ctx.fillRect(0, ph - 260, W, 260);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 64px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(d.name || '', 56, ph - 120);
-  ctx.font = '30px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = '#ffd060';
-  const typeName = {landmark:'景点', relic:'文物', food:'美食', poster:'海报'}[d.type] || '';
-  const sub = [typeName, (d.facts && d.facts.address) || '', d.source_pages && d.source_pages.length ? `手册 p.${d.source_pages[0]}` : ''].filter(Boolean).join(' · ');
-  ctx.fillText(sub.slice(0, 40), 56, ph - 60);
-  // 下方信息带：讲解 + 文案 + 盖章
-  ctx.fillStyle = '#1e2a5a'; ctx.fillRect(0, ph, W, H - ph);
-  if (avatar) ctx.drawImage(avatar, 56, ph + 44, 150, 150);
-  ctx.fillStyle = '#fff'; ctx.font = '34px "PingFang SC","Microsoft YaHei",sans-serif';
-  let y = ph + 92;
-  for (const line of wrapText(ctx, d.intro || d.caption || '', W - 56 - 240 - 56, 3)){ ctx.fillText(line, 240, y); y += 50; }
-  if (d.caption && d.intro){ ctx.fillStyle = '#ffd060'; ctx.font = 'italic 30px "PingFang SC","Microsoft YaHei",sans-serif'; for (const line of wrapText(ctx, '“' + d.caption + '”', W - 56 - 240 - 56, 2)){ ctx.fillText(line, 240, y + 6); y += 46; } }
-  // 盖章圆印
-  const got = stamps();
-  ctx.save(); ctx.translate(W - 150, H - 150); ctx.rotate(-0.25);
-  ctx.strokeStyle = '#ff5a5f'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(0, 0, 92, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#ff5a5f'; ctx.font = 'bold 30px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('拍一拍武汉', 0, -16); ctx.font = 'bold 26px sans-serif'; ctx.fillText(`打卡 ${got.length}/${STAMP_SET.length}`, 0, 24);
-  ctx.font = '22px sans-serif'; ctx.fillText(new Date().toISOString().slice(0, 10), 0, 58);
-  ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '26px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('汉小豚 · 武汉数命 SPU 城市 AI 接待员   #SAIG', 56, H - 40);
-  const dataUrl = c.toDataURL('image/jpeg', 0.9);
   let box = card.querySelector('.poster-out');
-  if (!box){ box = el('<div class="sec poster-out"></div>'); card.querySelector('.body').appendChild(box); }
-  box.innerHTML = `<img src="${dataUrl}" style="width:100%;border-radius:12px;display:block"><div class="src">长按图片保存，或 <a href="${dataUrl}" download="paiyipai-${esc(d.name || 'wuhan')}.jpg">点这里下载</a></div>`;
+  if (!box){ box = el('<div class="blk poster-out"></div>'); card.querySelector('.body').appendChild(box); }
+  try{
+    const W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const load = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('照片没读出来')); im.src = src; });
+    const photo = await load(url);
+    let avatar = null; try { avatar = await load('/static/avatar.png'); } catch(e){}
+    // 照片 cover 填满上 72%
+    const ph = Math.round(H * 0.72);
+    const s = Math.max(W / photo.width, ph / photo.height);
+    const dw = photo.width * s, dh = photo.height * s;
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(photo, (W - dw) / 2, (ph - dh) / 2, dw, dh);
+    // 照片底部渐变压暗，名字放在上面
+    const g = ctx.createLinearGradient(0, ph - 260, 0, ph); g.addColorStop(0, 'rgba(15,23,42,0)'); g.addColorStop(1, 'rgba(15,23,42,0.92)');
+    ctx.fillStyle = g; ctx.fillRect(0, ph - 260, W, 260);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 64px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(d.name || '', 56, ph - 120);
+    ctx.font = '30px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = '#ffd060';
+    const typeName = {landmark:'景点', relic:'文物', food:'美食', poster:'海报'}[d.type] || '';
+    const sub = [typeName, (d.facts && d.facts.address) || '', d.source_pages && d.source_pages.length ? `手册 p.${d.source_pages[0]}` : ''].filter(Boolean).join(' · ');
+    ctx.fillText(sub.slice(0, 40), 56, ph - 60);
+    // 下方信息带：讲解 + 文案 + 盖章
+    ctx.fillStyle = '#1e2a5a'; ctx.fillRect(0, ph, W, H - ph);
+    if (avatar) ctx.drawImage(avatar, 56, ph + 44, 150, 150);
+    ctx.fillStyle = '#fff'; ctx.font = '34px "PingFang SC","Microsoft YaHei",sans-serif';
+    let y = ph + 92;
+    for (const line of wrapText(ctx, d.intro || d.caption || '', W - 56 - 240 - 56, 3)){ ctx.fillText(line, 240, y); y += 50; }
+    if (d.caption && d.intro){ ctx.fillStyle = '#ffd060'; ctx.font = 'italic 30px "PingFang SC","Microsoft YaHei",sans-serif'; for (const line of wrapText(ctx, '“' + d.caption + '”', W - 56 - 240 - 56, 2)){ ctx.fillText(line, 240, y + 6); y += 46; } }
+    // 盖章圆印
+    ctx.save(); ctx.translate(W - 150, H - 150); ctx.rotate(-0.25);
+    ctx.strokeStyle = '#ff5a5f'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(0, 0, 92, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ff5a5f'; ctx.font = 'bold 30px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('拍一拍武汉', 0, -16); ctx.font = 'bold 26px sans-serif'; ctx.fillText(`打卡 ${stampCount()}/${STAMP_SET.length}`, 0, 24);
+    ctx.font = '22px sans-serif'; ctx.fillText(new Date().toISOString().slice(0, 10), 0, 58);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '26px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('汉小豚 · 武汉数命 SPU 城市 AI 接待员   #SAIG', 56, H - 40);
+    const dataUrl = c.toDataURL('image/jpeg', 0.9);
+    box.innerHTML = `<img src="${dataUrl}" alt="打卡海报" width="${W}" height="${H}" style="height:auto"><div class="src note">长按图片保存，或 <a href="${dataUrl}" download="paiyipai-${esc(d.name || 'wuhan')}.jpg">点这里下载</a></div>`;
+    const pim = box.querySelector('img'); try { if (pim.decode) await pim.decode(); } catch(e){}   // 等图有了高度再滚，不然只滚到一行字
+  }catch(err){ box.innerHTML = `<span class="err">海报没合成出来：${esc(err.message)}</span>`; }
   box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
 }
-
-/* ---------- 行程单 ---------- */
-$('#tripBtn').onclick = () => { $('#tripbox').classList.toggle('show'); $('#tripText').focus(); };
-$('#chips').addEventListener('click', e => { if (e.target.classList.contains('chip')) $('#tripText').value = e.target.textContent; });
-$('#tripGo').onclick = () => itinerary($('#tripText').value);
-// 预约：手册只写了"官方公众号预约"，没有网址，所以不编链接——复制搜索词，带用户去微信搜
-function goBook(btn){
-  const q = btn.dataset.q;
-  try { navigator.clipboard?.writeText(q); } catch(e){}
-  let tip = btn.parentElement.querySelector('.book-tip');
-  if (!tip){ tip = el('<div class="book-tip src"></div>'); btn.parentElement.appendChild(tip); }
-  tip.innerHTML = `已复制「${esc(q)}」。可以打开微信 → 搜一搜 → 粘贴，找带"官方"认证的公众号；具体入口以景区公告为准。 <a href="weixin://">打开微信</a>`;
-  btn.textContent = '已复制';
-}
+function setBtn(btn, icon, text){ btn.innerHTML = ic(icon) + `<span>${esc(text)}</span>`; }
 async function makeSticker(card, d){
   const btn = card.querySelector('.sticker-btn'); const out = card.querySelector('.sticker-out');
   btn.disabled = true;
@@ -318,78 +1214,116 @@ async function makeSticker(card, d){
     let j;
     if (d.sticker.ready) j = {url: d.sticker.url};   // 已经做好的贴纸是静态文件，直接用，不占限流名额
     else {
-      btn.textContent = '汉小豚在画…（约 20 秒）';
+      setBtn(btn, 'sticker', '汉小豚在画…（约 20 秒）');
       const r = await fetch('/api/sticker', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: d.sticker.name, kind: d.type})});
+      if (!r.ok) throw await httpError(r);
       j = await r.json();
-      if (!r.ok || j.error || !j.url) throw new Error(j.error || j.detail || ('HTTP ' + r.status));
-      d.sticker.ready = true;
+      if (j.error || !j.url) throw new Error(j.error || j.detail || '贴纸没画出来，稍后再试');
+      d.sticker.ready = true; d.sticker.url = j.url;
     }
-    out.innerHTML = `<img src="${esc(j.url)}" alt="Q 版贴纸" style="width:62%;max-width:260px;border-radius:14px;display:block;margin:6px auto"><div class="src" style="text-align:center">长按保存当表情，或 <a href="${esc(j.url)}" download="hanxiaotun-${esc(d.name)}.png">下载</a> · AI 生成</div>`;
-    btn.textContent = '🐬 Q 版贴纸已领';
-  }catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; btn.disabled = false; btn.textContent = '🐬 再试一次'; }
+    out.innerHTML = `<img src="${safeUrl(j.url)}" alt="Q 版贴纸"><div class="src">长按保存当表情，或 <a href="${safeUrl(j.url)}" download="hanxiaotun-${esc(d.name)}.png">下载</a> · AI 生成</div>`;
+    setBtn(btn, 'check', 'Q 版贴纸已领');
+  }catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; btn.disabled = false; setBtn(btn, 'sticker', '再试一次'); }
+}
+
+/* ---------- 行程单 ---------- */
+$('#chips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c){ $('#tripText').value = c.textContent; $('#tripErr').hidden = true; } });
+$('#tripGo').onclick = async () => {
+  const t = $('#tripText').value, err = $('#tripErr'), btn = $('#tripGo');
+  if (!t.trim()){ err.textContent = '先说一句你的需求，比如「下周末两天带孩子」。'; err.hidden = false; $('#tripText').focus(); return; }
+  err.hidden = true; btn.disabled = true;
+  try { await itinerary(t); } finally { btn.disabled = false; }
+};
+// 预约：手册只写了"官方公众号预约"，没有网址，所以不编链接——复制搜索词，带用户去微信搜
+function goBook(btn){
+  const q = btn.dataset.q;
+  let tip = btn.parentElement.querySelector('.book-tip');
+  if (!tip){ tip = el('<div class="book-tip src"></div>'); btn.parentElement.appendChild(tip); }
+  const say = ok => {
+    tip.innerHTML = `${ok ? '已复制' : '搜索词：'}「${esc(q)}」${ok ? '' : '（没复制上，长按这几个字复制）'}。可以打开微信，点「搜一搜」粘贴，找带"官方"认证的公众号；具体入口以景区公告为准。 <a href="weixin://">打开微信</a>`;
+    btn.textContent = ok ? '已复制' : '去预约';
+  };
+  say(true);
+  return copyText(q).then(ok => { if (!ok) say(false); return ok; });
 }
 const NEAR_CATS = ['吃的', '咖啡奶茶', '便利店', '厕所', '药店'];
 function toggleNearby(btn){
   const row = btn.closest('.stop');
   let box = row.querySelector('.nearbox');
   if (box){ box.remove(); return; }
-  box = el(`<div class="nearbox"><div class="chips">${NEAR_CATS.map((c, i) => `<button class="chip${i === 0 ? ' on' : ''}" data-c="${c}">${c}</button>`).join('')}</div>
-    <div class="kwrow"><input class="kw" placeholder="想吃什么？如 臭豆腐、热干面" maxlength="20"><button class="mini go">找</button></div><div class="list loading">查附近…</div></div>`);
+  box = el(`<div class="nearbox"><div class="chips">${NEAR_CATS.map((c, i) => `<button type="button" class="chip${i === 0 ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="kwrow"><input class="field kw" placeholder="想吃什么？如 臭豆腐、热干面" maxlength="20" aria-label="搜附近"><button type="button" class="mini go">找</button></div><div class="list loading">查附近…</div></div>`);
   row.appendChild(box);
+  let seq = 0;
   const load = async (cat, kw) => {
-    const list = box.querySelector('.list'); list.className = 'list loading'; list.textContent = '查附近…';
+    const my = ++seq;
+    const list = box.querySelector('.list'); list.className = 'list loading'; list.innerHTML = '<span class="dot"></span>查附近…';
     try{
       const q = new URLSearchParams({lng: btn.dataset.lng, lat: btn.dataset.lat, cat, kw: kw || ''});
-      const r = await fetch('/api/nearby?' + q); const d = await r.json();
-      if (!r.ok) throw new Error(d.error || d.detail || ('HTTP ' + r.status));
+      const r = await fetch('/api/nearby?' + q);
+      if (!r.ok) throw await httpError(r);
+      const d = await r.json();
+      if (my !== seq) return;
       list.className = 'list';
       if (!d.items || !d.items.length){ list.innerHTML = `<span class="src">${esc(d.reason || '附近 600 米没找到，换个词试试')}</span>`; return; }
-      list.innerHTML = d.items.map(p => `<div class="poi"><a href="${esc(p.nav)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a> <span class="src">${p.distance_m} 米${p.rating ? ' · ' + esc(p.rating) + ' 分' : ''}${p.cost ? ' · 人均 ' + esc(p.cost) : ''}</span><span class="why">${esc(p.type)}${p.address ? ' · ' + esc(p.address) : ''}</span></div>`).join('');
-    }catch(err){ list.className = 'list'; list.innerHTML = `<span class="err">查询失败：${esc(err.message)}</span>`; }
+      list.innerHTML = d.items.map(p => `<div class="poi"><a href="${safeUrl(p.nav)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a> <span class="src">${esc(p.distance_m)} 米${p.rating ? ' · ' + esc(p.rating) + ' 分' : ''}${p.cost ? ' · 人均 ' + esc(p.cost) : ''}</span><span class="why">${esc(p.type)}${p.address ? ' · ' + esc(p.address) : ''}</span></div>`).join('');
+    }catch(err){ if (my !== seq) return; list.className = 'list'; list.innerHTML = `<span class="err">查询失败：${esc(err.message)}</span>`; }
   };
   box.querySelectorAll('.chip').forEach(c => c.onclick = () => { box.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); c.classList.add('on'); box.querySelector('.kw').value = ''; load(c.dataset.c, ''); });
-  const go = () => { const kw = box.querySelector('.kw').value.trim(); if (kw) load('', kw); };
-  box.querySelector('.go').onclick = go;
-  box.querySelector('.kw').onkeydown = e => { if (e.key === 'Enter') go(); };
+  const find = () => { const kw = box.querySelector('.kw').value.trim(); if (kw){ box.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); load('', kw); } };
+  box.querySelector('.go').onclick = find;
+  box.querySelector('.kw').onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); find(); } };
   load(NEAR_CATS[0], '');
 }
 async function itinerary(text, replace = null, choices = null, params = null){
-  if (!text.trim()) return;
-  const card = replace || el(`<div class="card it"></div>`);
-  card.innerHTML = `<div class="th">🗺️ 行程单<small>${esc(text)}</small></div><div class="loading"><span class="dot"></span>${choices ? '按你的选择重排…' : '解析日期、查天气、排闭馆、算账…'}</div>`;
-  if (!replace){ feed.appendChild(card); scrollTo(card); }
+  if (!String(text ?? '').trim()) return;
+  const card = replace || el(`<article class="card it"></article>`);
+  card.innerHTML = `<div class="th"><span class="th-t">${ic('route')}<span>行程单</span></span><small>${esc(text)}</small></div><div class="loading"><span class="dot"></span>${choices ? '按你的选择重排…' : '解析日期、查天气、排闭馆、算账…'}</div>`;
+  if (!replace){ tripFeed.prepend(card); go('trip'); scrollToNode(card); }
   try{
     const r = await fetch('/api/itinerary', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text, choices, params})});
-    if (!r.ok){ let m = 'HTTP ' + r.status; try{ const j = await r.json(); m = j.error || j.detail || m; }catch(_){} throw new Error(m); }
+    if (!r.ok) throw await httpError(r);
     renderItinerary(card, await r.json(), text);
-  }catch(err){ card.querySelector('.loading').innerHTML = `<span class="err">生成失败：${esc(err.message)}</span>`; }
+  }catch(err){
+    const box = card.querySelector('.loading');
+    if (box){
+      box.innerHTML = `<span class="err">生成失败：${esc(err.message)}</span><button type="button" class="mini retry">再试一次</button>`;
+      box.querySelector('.retry').onclick = () => itinerary(text, card, choices, params);
+    }
+  }
+  flagTab('trip');
 }
 function renderItinerary(card, d, text){
-  const p = d.params;
-  let h = `<div class="th">🗺️ 武汉 ${p.days} 日行程单 · ${esc(p.start)} 出发<small>${[p.party, (p.interests||[]).filter(x => x !== p.party).join('·'), p.people > 1 ? p.people + ' 人' : '', {relaxed:'慢节奏', normal:'正常节奏', packed:'紧凑'}[p.pace]].filter(Boolean).join(' · ')}</small></div>`;
-  if (d.summary) h += `<div class="sum">${md(d.summary)}</div>`;
-  h += `<div class="acts">${d.ics ? `<a class="btn cal" href="${esc(d.ics)}">📅 加到日历</a>` : ''}<span class="src">每站带地址、导航和提醒${d.todo && d.todo.length ? '，要预约的前一晚提醒你' : ''}</span></div>`;
-  if (d.todo && d.todo.length) h += `<div class="todo"><b>出发前要办</b>${d.todo.map(t => `<div class="todo-i"><span>预约 <b>${esc(t.name)}</b>（${esc(t.weekday)} ${esc(t.date.slice(5))} 去）<span class="why">手册：${esc(t.how)}</span></span><button class="mini book" data-q="${esc(t.query)}">去预约</button></div>`).join('')}</div>`;
-  d.days.forEach((day, i) => {
-    const w = d.weather[i];
-    h += `<div class="day"><h4><span>Day ${i+1} · ${esc(day.weekday)} ${esc(day.date)} · ${esc(day.area)}</span>${w ? `<span class="wx">${esc(w.code)} ${w.min}–${w.max}℃ · 降水 ${w.rain_prob}%${w.source === 'climate' ? '（气候估计）' : ''}</span>` : ''}</h4>`;
-    const foodRow = day.food && day.food.length ? `<div class="stop"><span class="tm">${day.food[0].when}</span><span>🍜 <b>${esc(day.food[0].name)}</b>${day.food[0].nav ? ` <a class="nav" href="${esc(day.food[0].nav)}" target="_blank" rel="noopener">导航</a>` : ''}<span class="why">${esc(day.food[0].summary || '')}</span></span></div>` : '';
+  const p = d.params || {};
+  const sub = [p.party, (p.interests || []).filter(x => x !== p.party).join('·'), p.people > 1 ? p.people + ' 人' : '', {relaxed:'慢节奏', normal:'正常节奏', packed:'紧凑'}[p.pace]].filter(Boolean).join(' · ');
+  let h = `<div class="th"><span class="th-t">${ic('route')}<span>武汉 ${esc(p.days)} 日行程单 · ${esc(p.start)} 出发</span></span><small>${esc(sub)}</small></div>`;
+  if (d.summary) h += `<div class="sum md">${md(d.summary)}</div>`;
+  h += `<div class="acts">${d.ics ? `<a class="btn solid cal" href="${safeUrl(d.ics)}">${ic('cal')}<span>加到日历</span></a>` : ''}<span class="src">每站带地址、导航和提醒${d.todo && d.todo.length ? '，要预约的前一晚提醒你' : ''}</span></div>`;
+  if (d.todo && d.todo.length) h += `<div class="todo"><div class="todo-h">${ic('alert')}出发前要办</div>${d.todo.map(t => `<div class="todo-i"><span>预约 <b>${esc(t.name)}</b>（${esc(t.weekday)} ${esc(String(t.date ?? '').slice(5))} 去）<span class="why">手册：${esc(t.how)}</span></span><button type="button" class="mini book" data-q="${esc(t.query)}">去预约</button></div>`).join('')}</div>`;
+  const wx = d.weather || [];
+  (d.days || []).forEach((day, i) => {
+    const w = wx[i];
+    h += `<div class="day"><h4><span>Day ${i + 1} · ${esc(day.weekday)} ${esc(day.date)} · ${esc(day.area)}</span>${w ? `<span class="wx">${esc(w.code)} ${esc(w.min)}–${esc(w.max)}℃ · 降水 ${esc(w.rain_prob)}%${w.source === 'climate' ? '（气候估计）' : ''}</span>` : ''}</h4>`;
+    const fd = day.food && day.food.length ? day.food[0] : null;
+    const foodRow = fd ? `<div class="stop food"><span class="tm"><b>${esc(fd.when)}</b></span><div class="sb"><div class="sn">${ic('bowl')}<b>${esc(fd.name)}</b></div><span class="why">${esc(fd.summary || '')}</span>${fd.nav ? `<div class="sa"><a class="pill nav" href="${safeUrl(fd.nav)}" target="_blank" rel="noopener">${ic('nav')}导航</a></div>` : ''}</div></div>` : '';
     let foodDone = false;
-    day.stops.forEach(s => {
-      if (foodRow && !foodDone && s.name === day.food[0].before){ h += foodRow; foodDone = true; }
-      const meta = [s.ticket && '票价 ' + s.ticket.split('（')[0], s.hours && '开放 ' + s.hours.split('（')[0], s.metro].filter(Boolean).join(' · ');
-      h += `<div class="stop"><span class="tm">${s.start}–${s.end}</span><span><b>${esc(s.name)}</b>${s.nav ? ` <a class="nav" href="${esc(s.nav)}" target="_blank" rel="noopener">导航</a>` : ''}${s.lng ? ` <button class="nav near" data-lng="${s.lng}" data-lat="${s.lat}" data-n="${esc(s.name)}">附近</button>` : ''}<span class="why">因为：${esc(s.reason)}</span>${s.booking ? `<span class="meta bk">⚠️ 要提前预约</span>` : ''}${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${s.transit_next ? `<span class="meta">↓ ${esc(s.transit_next)}</span>` : ''}</span></div>`;
+    (day.stops || []).forEach(s => {
+      if (foodRow && !foodDone && s.name === fd.before){ h += foodRow; foodDone = true; }
+      const meta = [s.ticket && '票价 ' + String(s.ticket).split('（')[0], s.hours && '开放 ' + String(s.hours).split('（')[0], s.metro].filter(Boolean).join(' · ');
+      h += `<div class="stop"><span class="tm"><b>${esc(s.start)}</b><i>${esc(s.end)}</i></span><div class="sb"><div class="sn"><b>${esc(s.name)}</b></div><span class="why">因为：${esc(s.reason)}</span>${s.booking ? `<span class="meta bk">${ic('alert')}要提前预约</span>` : ''}${meta ? `<span class="meta">${esc(meta)}</span>` : ''}`
+        + `${s.nav || s.lng ? `<div class="sa">${s.nav ? `<a class="pill nav" href="${safeUrl(s.nav)}" target="_blank" rel="noopener">${ic('nav')}导航</a>` : ''}${s.lng ? `<button type="button" class="pill near" data-lng="${esc(s.lng)}" data-lat="${esc(s.lat)}" data-n="${esc(s.name)}">${ic('pin')}附近</button>` : ''}</div>` : ''}`
+        + `${s.transit_next ? `<span class="meta tr">${ic('arrow-down')}${esc(s.transit_next)}</span>` : ''}</div></div>`;
     });
     if (foodRow && !foodDone) h += foodRow;
     const t = day.time_account, c = day.cost_account;
-    h += `<div class="acc"><div><b>时间账</b>游览 ${t.visit}h + 交通 ${t.transit}h + 吃饭 ${t.meal}h + 缓冲 ${t.buffer}h = <b style="display:inline;color:var(--ink)">${t.total}h</b> / 预算 ${t.budget}h${t.route_km ? `，全天路程约 ${t.route_km} km` : ''}</div>
-          <div><b>费用账（${c.people} 人）</b>门票 ${c.tickets} 元 + 交通约 ${c.transit} 元 + 餐饮 ${c.meal_range} 元 = <b style="display:inline;color:var(--ink)">${c.total_range} 元</b></div></div>`;
+    if (t && c) h += `<div class="acc"><div><b>时间账</b>游览 ${esc(t.visit)}h + 交通 ${esc(t.transit)}h + 吃饭 ${esc(t.meal)}h + 缓冲 ${esc(t.buffer)}h = <b class="n">${esc(t.total)}h</b> / 预算 ${esc(t.budget)}h${t.route_km ? `，全天路程约 ${esc(t.route_km)} km` : ''}</div>
+          <div><b>费用账（${esc(c.people)} 人）</b>门票 ${esc(c.tickets)} 元 + 交通约 ${esc(c.transit)} 元 + 餐饮 ${esc(c.meal_range)} 元 = <b class="n">${esc(c.total_range)} 元</b></div></div>`;
     if (day.trimmed && day.trimmed.length) h += `<div class="src">时间账超预算，砍掉了：${day.trimmed.map(esc).join('、')}${day.backfilled && day.backfilled.length ? `；补了近处的：${day.backfilled.map(esc).join('、')}` : ''}</div>`;
     if (day.closed_avoided && day.closed_avoided.length) h += `<div class="src">当天闭馆已避开：${day.closed_avoided.map(esc).join('、')}</div>`;
     h += '</div>';
   });
-  if (d.decision) h += `<div class="dec"><p>还差一个决定：${esc(d.decision.question)}</p><div class="ask">${d.decision.options.map(o => `<button class="mini dec-opt" data-k="${esc(d.decision.key)}" data-l="${esc(o.label)}" title="${esc(o.effect)}">${esc(o.label)}</button>`).join('')}</div></div>`;
-  if (d.decided && d.decided.length) h += `<div class="dec"><p>已按你的选择排好：${d.decided.map(x => esc(x.chosen)).join('、')} ✓</p></div>`;
+  if (d.decision) h += `<div class="dec"><p>${ic('help')}<span>还差一个决定：${esc(d.decision.question)}</span></p><div class="ask">${(d.decision.options || []).map(o => `<button type="button" class="dec-opt" data-k="${esc(d.decision.key)}" data-l="${esc(o.label)}" title="${esc(o.effect)}"><b>${esc(o.label)}</b><small>${esc(o.effect)}</small></button>`).join('')}</div></div>`;
+  if (d.decided && d.decided.length) h += `<div class="dec"><p>${ic('check')}<span>已按你的选择排好：${d.decided.map(x => esc(x.chosen)).join('、')}</span></p></div>`;
   if (d.notes && d.notes.length) h += `<div class="notes">${d.notes.map(esc).join('<br>')}</div>`;
   card.innerHTML = h;
   card.querySelectorAll('.dec-opt').forEach(b => b.onclick = () => itinerary(text, card, Object.assign({}, d.choices || {}, {[b.dataset.k]: b.dataset.l}), d.params));
@@ -398,33 +1332,54 @@ function renderItinerary(card, d, text){
   const cal = card.querySelector('.cal');
   if (cal) cal.onclick = async e => {   // 先探一下：行程单过期（服务重启）时提示重新生成，而不是整页跳到报错
     e.preventDefault();
+    const old = cal.parentElement.querySelector('.cal-err'); if (old) old.remove();
     try{
       const r = await fetch(cal.href);
-      if (!r.ok){ let m = '这张行程单过期了，重新生成一次再加日历。'; try{ m = (await r.json()).detail || m; }catch(_){} throw new Error(m); }
+      if (!r.ok){ let m = '这张行程单过期了，重新生成一次再加日历。'; try{ const j = await r.json(); if (typeof j.detail === 'string' && j.detail) m = j.detail; else if (typeof j.error === 'string' && j.error) m = j.error; }catch(_){} throw new Error(m); }
       location.href = cal.href;         // 响应带 attachment，浏览器走下载/加日历，不离开当前页
-    }catch(err){ cal.insertAdjacentHTML('afterend', `<span class="err">${esc(err.message)}</span>`); }
+    }catch(err){ cal.insertAdjacentHTML('afterend', `<span class="err cal-err">${esc(err.message)}</span>`); }
   };
   speak(d.summary || '');
 }
 
 /* ---------- 关于我 ---------- */
-$('#aboutBtn').onclick = openAbout;
-document.addEventListener('click', e => { if (e.target.classList.contains('about')) openAbout(); });
-async function openAbout(){
-  const a = await (await fetch('/api/about')).json();
-  $('#aboutBody').innerHTML = `<button class="btn close" id="closeAbout">关闭</button><h2>${esc(a.product)} · ${esc(a.name)}</h2><div class="sub">${esc(a.tagline)}</div>
-    <h3>${esc(a.spu.title)}</h3><div class="f">${esc(a.spu.formula)}</div><div>${a.spu.abilities.map(x => `<span class="pill">${esc(x)}</span>`).join('')}</div><p style="font-size:13.5px">${esc(a.spu.text)}</p>
-    <h3>${esc(a.saig.title)}</h3><div class="f" style="font-size:16px">“${esc(a.saig.slogan)}”</div><ul>${a.saig.facts.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="src">官网 ${esc(a.saig.url)}</div>
-    <h3>${esc(a.community.title)}</h3><div>${a.community.places.map(x => `<span class="pill">${esc(x)}</span>`).join('')} <span class="src">${esc(a.community.area)}</span></div><p style="font-size:13.5px">${esc(a.community.text)}</p>
-    <h3>我是怎么被做出来的</h3><p style="font-size:13.5px">${esc(a.how_built)}</p><div class="src">资料来源：${a.sources.map(esc).join('、')}</div>`;
-  $('#about').classList.add('show');
-  $('#closeAbout').onclick = () => $('#about').classList.remove('show');
+let aboutData = null;
+function closeAbout(){ $('#about').classList.remove('show'); root.classList.remove('lock'); }
+async function openAbout(focus){
+  const body = $('#aboutBody'), sheet = $('#aboutSheet');
+  $('#about').classList.add('show'); root.classList.add('lock');
+  if (!aboutData){
+    body.innerHTML = `<div class="loading"><span class="dot"></span>正在取资料…</div>`;
+    try{
+      const r = await fetch('/api/about');
+      if (!r.ok) throw await httpError(r);
+      aboutData = await r.json();
+    }catch(err){
+      body.innerHTML = `<p class="err" style="margin-top:16px">资料没取到：${esc(err.message)}</p><button type="button" class="btn retry">再试一次</button>`;
+      body.querySelector('.retry').onclick = () => openAbout(focus);
+      return;
+    }
+  }
+  const a = aboutData, spu = a.spu || {}, saig = a.saig || {}, com = a.community || {};
+  const site = /^https?:\/\//i.test(String(saig.url || '')) ? `<a href="${esc(saig.url)}" target="_blank" rel="noopener">${esc(saig.url)}</a>` : esc(saig.url);
+  body.innerHTML = `<p class="lead"><b>${esc(a.product)} · ${esc(a.name)}</b><br>${esc(a.tagline)}</p>
+    <h3 data-sec="spu">${esc(spu.title)}</h3><div class="f">${esc(spu.formula)}</div><div class="pillrow">${(spu.abilities || []).map(x => `<span class="pl">${esc(x)}</span>`).join('')}</div><p class="tx">${esc(spu.text)}</p>
+    <h3 data-sec="saig">${esc(saig.title)}</h3><div class="f s">“${esc(saig.slogan)}”</div><ul>${(saig.facts || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="src">官网 ${site}</div>
+    <h3 data-sec="community">${esc(com.title)}</h3><div class="pillrow">${(com.places || []).map(x => `<span class="pl">${esc(x)}</span>`).join('')}<span class="src">${esc(com.area)}</span></div><p class="tx">${esc(com.text)}</p>
+    <h3 data-sec="how">我是怎么被做出来的</h3><p class="tx">${esc(a.how_built)}</p><div class="src line">资料来源：${(a.sources || []).map(esc).join('、')}</div>`;
+  const t = focus ? body.querySelector(`[data-sec="${String(focus).replace(/[^a-z]/g, '')}"]`) : null;
+  sheet.scrollTop = t ? Math.max(0, t.offsetTop - sheet.querySelector('.sheet-head').offsetHeight - 10) : 0;
 }
-$('#about').addEventListener('click', e => { if (e.target.id === 'about') $('#about').classList.remove('show'); });
+$('#closeAbout').onclick = closeAbout;
+$('#about').addEventListener('click', e => { if (e.target.id === 'about') closeAbout(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#about').classList.contains('show')) closeAbout(); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-about], .about'); if (a) openAbout(a.dataset.about || '');
+});
 
-/* ---------- 对话（保留） ---------- */
+/* ---------- 对话 ---------- */
 function md(src){
-  const lines = src.split('\n'); let out = '', list = null, table = null;
+  const lines = String(src ?? '').split('\n'); let out = '', list = null, table = null;
   const closeList = () => { if (list){ out += `</${list}>`; list = null; } };
   const closeTable = () => { if (table){ out += '</table>'; table = null; } };
   for (let raw of lines){
@@ -444,10 +1399,13 @@ function md(src){
   closeList(); closeTable(); return out;
 }
 function inline(s){ return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>'); }
+function atBottom(){ return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 96; }
+function toBottom(){ window.scrollTo(0, document.documentElement.scrollHeight); }
 function addMsg(role, html){
-  const d = el(`<div class="msg ${role}">${role === 'bot' ? '<img class="av" src="/static/avatar.png" alt="">' : ''}<div class="bubble">${html}</div></div>`);
-  chat.appendChild(d); scrollTo(d); return d.querySelector('.bubble');
+  const d = el(`<div class="msg ${role}">${role === 'bot' ? '<img class="av" src="/static/avatar.png" alt="">' : ''}<div class="bubble${role === 'bot' ? ' md' : ''}">${html}</div></div>`);
+  chat.appendChild(d); setTimeout(() => { if (curView === 'chat') toBottom(); }, 30); return d.querySelector('.bubble');
 }
+function paint(bubble, html){ const stick = curView === 'chat' && atBottom(); bubble.innerHTML = html; if (stick) toBottom(); }
 function speak(text){
   if (!voiceOn || !('speechSynthesis' in window)) return;
   const clean = String(text).replace(/[#*`>\-|]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!clean) return;
@@ -457,39 +1415,69 @@ function speak(text){
   u.lang = lang; const v = speechSynthesis.getVoices().find(v => v.lang.replace('_','-').toLowerCase().startsWith(lang.toLowerCase())); if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
+// 服务端限制：最多 30 条、每条 2000 字。只带最近的对话，并保证从用户那句开始
+function recentLog(){
+  const m = chatLog.slice(-24).map(x => ({role: x.role, content: String(x.content).slice(0, 2000)}));
+  while (m.length && m[0].role !== 'user') m.shift();
+  return m;
+}
 async function send(text){
-  if (busy || !text.trim()) return;
+  if (busy || !String(text ?? '').trim()) return;
   busy = true; sendBtn.disabled = true;
-  addMsg('user', esc(text)); history.push({role:'user', content:text});
-  let bubble = addMsg('bot', '<span class="typing"></span>'); let acc = '';
+  addMsg('user', esc(text)); chatLog.push({role:'user', content:text});
+  let bubble = addMsg('bot', '<span class="typing"></span>'); let acc = ''; let shown = false;
   try{
-    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: history})});
-    if (!res.ok){ let m = 'HTTP ' + res.status; try{ const j = await res.json(); m = j.error || j.detail || m; }catch(_){} throw new Error(m); }
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: recentLog()})});
+    if (!res.ok) throw await httpError(res);
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
     while (true){
       const {value, done} = await reader.read(); if (done) break;
-      buf += dec.decode(value, {stream:true}); let idx;
-      while ((idx = buf.indexOf('\n\n')) >= 0){
-        const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 2);
+      buf += dec.decode(value, {stream:true}); let m;
+      while ((m = /\r?\n\r?\n/.exec(buf))){   // 反代可能把分隔符换成 \r\n\r\n
+        const line = buf.slice(0, m.index).trim(); buf = buf.slice(m.index + m[0].length);
         if (!line.startsWith('data:')) continue;
-        const ev = JSON.parse(line.slice(5));
-        if (ev.type === 'token'){ acc += ev.text; bubble.innerHTML = md(acc) + '<span class="typing"></span>'; }
+        let ev; try { ev = JSON.parse(line.slice(5)); } catch(_){ continue; }   // 坏帧跳过，不让整条回答报错
+        if (!ev || typeof ev !== 'object') continue;
+        if (ev.type === 'token'){ acc += ev.text || ''; paint(bubble, md(acc) + '<span class="typing"></span>'); }
         else if (ev.type === 'tool' && ev.name === 'plan_trip'){
-          if (acc.trim()){ bubble.innerHTML = md(acc); history.push({role:'assistant', content:acc}); } else bubble.parentElement.remove();
+          if (acc.trim()){ bubble.innerHTML = md(acc); chatLog.push({role:'assistant', content:acc}); shown = true; } else bubble.parentElement.remove();
           acc = ''; bubble = addMsg('bot', '<span class="typing"></span>');
-        } else if (ev.type === 'error'){ acc += `\n\n（出错了：${ev.message}）`; }
+        } else if (ev.type === 'error'){ acc += `\n\n（出错了：${ev.message || '稍后再试'}）`; }
       }
     }
-    if (acc.trim()){ bubble.innerHTML = md(acc); history.push({role:'assistant', content:acc}); speak(acc); } else bubble.parentElement.remove();
-  }catch(e){ bubble.innerHTML = `<span class="err">连接失败：${esc(String(e))}</span>`; }
+    if (acc.trim()){ paint(bubble, md(acc)); chatLog.push({role:'assistant', content:acc}); speak(acc); }
+    else if (shown) bubble.parentElement.remove();
+    else paint(bubble, '<span class="err">没收到回复，再问一次。</span>');
+  }catch(e){
+    const msg = (e && e.message) || String(e);
+    if (!bubble.isConnected) bubble = addMsg('bot', '');
+    paint(bubble, (acc.trim() ? md(acc) : '') + `<span class="err">${e && e.server ? esc(msg) : '连接失败：' + esc(msg)}</span>`);
+  }
   busy = false; sendBtn.disabled = false;
 }
-form.addEventListener('submit', e => { e.preventDefault(); const t = input.value; input.value = ''; input.style.height = 'auto'; send(t); });
-input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); form.requestSubmit(); } });
-input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; });
-document.addEventListener('click', e => { const c = e.target.closest('.chip.q'); if (c) send(c.textContent); });
-$('#voiceBtn').addEventListener('click', () => { voiceOn = !voiceOn; $('#voiceBtn').classList.toggle('on', voiceOn); try{ localStorage.setItem('voice', voiceOn ? '1' : '0'); }catch(e){} if (!voiceOn) speechSynthesis.cancel(); });
+form.addEventListener('submit', e => { e.preventDefault(); if (busy) return; const t = input.value; input.value = ''; input.style.height = 'auto'; syncChatBar(); send(t); });
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); form.requestSubmit ? form.requestSubmit() : sendBtn.click(); } });
+input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; syncChatBar(); });
+// 任何页面上的提问 chip（顺路还能去、海报追问、开场建议）都去「问问」里发出去
+document.addEventListener('click', e => {
+  const c = e.target.closest('.chip.q'); if (!c) return;
+  const q = c.textContent.trim();
+  go('chat');
+  if (busy){ input.value = q; input.dispatchEvent(new Event('input')); } else send(q);
+});
+
+/* ---------- 语音播报 ---------- */
+const voiceBtn = $('#voiceBtn');
+function syncVoice(){ voiceBtn.setAttribute('aria-pressed', voiceOn ? 'true' : 'false'); voiceBtn.title = voiceOn ? '语音播报：开' : '语音播报：关'; }
+voiceBtn.addEventListener('click', () => {
+  voiceOn = !voiceOn; syncVoice();
+  try{ localStorage.setItem('voice', voiceOn ? '1' : '0'); }catch(e){}
+  if (!voiceOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+});
+syncVoice();
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+show(location.hash.slice(1));
 </script>
 </body>
 </html>

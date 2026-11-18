@@ -74,3 +74,18 @@ def test_backfill_fills_time_after_trim(monkeypatch):
     assert len(d1["stops"]) >= 2, "砍站后应补近站，不能一天只剩一站"
     assert all(s.get("nav", "").startswith("https://uri.amap.com/") for s in d1["stops"])
     assert "route_km" in ta
+
+
+def test_named_places_in_text_are_always_included_even_if_llm_misses_them(monkeypatch):
+    async def fake_forecast(start, days):
+        return [{"date": "2026-11-28", "max": 15, "min": 7, "code": "多云", "rain_prob": 10, "source": "forecast"}] * days
+    monkeypatch.setattr(itinerary.weather, "forecast", fake_forecast)
+    assert itinerary.named_in_text("想去黄鹤楼和省博，再逛逛户部巷") == ["黄鹤楼公园", "湖北省博物馆", "户部巷美食街"]
+    assert itinerary.named_in_text("随便逛逛") == []
+
+    def forgetful_extract(text, today):          # 模型漏掉了省博
+        return {"days": 2, "party": "亲子", "must": ["黄鹤楼公园"], "pace": "relaxed"}
+    r = asyncio.run(itinerary.build("下周末两天带孩子，想去黄鹤楼和省博", date(2026, 11, 18), llm_extract=forgetful_extract))
+    names = [s["name"] for d in r["days"] for s in d["stops"]]
+    assert "黄鹤楼公园" in names and "湖北省博物馆" in names
+    assert r["params"]["must"][:2] == ["黄鹤楼公园", "湖北省博物馆"]
