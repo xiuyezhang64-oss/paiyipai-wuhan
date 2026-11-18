@@ -43,7 +43,7 @@ def test_build_avoids_monday_museum_and_keeps_must(monkeypatch):
     day1 = r["days"][0]
     assert day1["weekday"] == "周一" and "湖北省博物馆" not in [s["name"] for s in day1["stops"]]
     assert all(s["reason"] for d in r["days"] for s in d["stops"])
-    assert day1["time_account"]["total"] <= day1["time_account"]["budget"] + 0.01
+    assert day1["time_account"]["total"] <= day1["time_account"]["budget"] + itinerary.OVERRUN_TOLERANCE + 0.01
     assert r["summary"] == "总述。" and r["params"]["people"] == 3
     assert len(names) == len(set(names))
 
@@ -60,3 +60,17 @@ def test_choice_meal_first_reorders_without_llm(monkeypatch):
     assert day["stops"][0].get("meal_before") and day["food"][0]["before"] == day["stops"][0]["name"]
     assert chosen["decision"] is None and chosen["decided"][0]["chosen"] == "怕饿"
     assert "过早" in day["stops"][0]["reason"]
+
+
+def test_backfill_fills_time_after_trim(monkeypatch):
+    async def fake_forecast(start, days):
+        return [{"date": "2026-11-28", "max": 15, "min": 7, "code": "多云", "rain_prob": 10, "source": "forecast"}] * days
+    monkeypatch.setattr(itinerary.weather, "forecast", fake_forecast)
+    r = asyncio.run(itinerary.build("下周末两天带孩子，想去黄鹤楼", date(2026, 11, 18),
+                                    params_override={"must": ["黄鹤楼公园"], "party": "亲子", "pace": "relaxed", "days": 2}))
+    d1 = r["days"][0]
+    ta = d1["time_account"]
+    assert ta["total"] <= ta["budget"] + itinerary.OVERRUN_TOLERANCE
+    assert len(d1["stops"]) >= 2, "砍站后应补近站，不能一天只剩一站"
+    assert all(s.get("nav", "").startswith("https://uri.amap.com/") for s in d1["stops"])
+    assert "route_km" in ta

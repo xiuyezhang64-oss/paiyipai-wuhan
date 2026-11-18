@@ -52,12 +52,19 @@ def parse_vision_json(text: str) -> VisionResult:
     return VisionResult(t, cands[:3], str(d.get("ocr_text") or ""), str(d.get("tips_hint") or ""), d)
 
 
+_shared: tuple[tuple, AsyncOpenAI] | None = None
+
+
 def _client() -> AsyncOpenAI:
+    global _shared
     base = os.environ.get("RECEPTIONIST_BASE_URL") or "https://openrouter.ai/api/v1"
     key = os.environ.get("RECEPTIONIST_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or ""
     if not key:
         raise RuntimeError("缺少 RECEPTIONIST_API_KEY / OPENROUTER_API_KEY")
-    return AsyncOpenAI(base_url=base, api_key=key)
+    sig = (base, key)
+    if _shared is None or _shared[0] != sig:
+        _shared = (sig, AsyncOpenAI(base_url=base, api_key=key, timeout=45.0, max_retries=1))
+    return _shared[1]
 
 
 def vision_model() -> str:

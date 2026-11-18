@@ -41,7 +41,9 @@ uv run uvicorn receptionist.app:app --port 8765
 ## 接口
 
 - `POST /api/see`（multipart `image`，可选 `hint`）→ 识别卡 / 反问 / 不认识
-- `POST /api/itinerary`（`{"text": "...", "today": "2026-11-17"}`）→ 行程单
+- `POST /api/itinerary`（`{"text": "...", "today": "2026-11-17"}`）→ 行程单；每站带 `nav`（高德导航链接）、`transit_next`（真实距离估算）、`time_account.route_km`
+- 识别卡上「保存打卡海报」：前端 canvas 把照片 + 讲解 + 文案 + 盖章合成一张图，不调模型
+- `GET /api/nearby?lng=&lat=&cat=吃的|咖啡奶茶|便利店|厕所|药店&kw=臭豆腐` → 某站附近 600 米的店（高德周边搜索，按距离排；没配 AMAP_KEY 时返回空 + reason）
 - `GET /api/about` → SPU、SAIG、社区、怎么做出来的
 - `POST /api/chat`（SSE）→ 对话；`GET /api/plan`、`/api/search`、`/api/health` 调试用
 
@@ -72,6 +74,22 @@ uv run pytest tests/ -q --ignore=tests/test_asr.py
 PYTHONIOENCODING=utf-8 uv run python tests/regression_see.py   # 真模型，需要 key
 ```
 
+## 高德 key（景点坐标 / 周边商户 / 导航）
+
+1. 打开 https://lbs.amap.com ，注册并登录，先完成**个人开发者实名认证**（身份证，几分钟到几小时）。
+2. 控制台 → 应用管理 → 我的应用 → 创建新应用（名称随意，类型选"出行"或"生活服务"）。
+3. 该应用右侧「添加 Key」→ 服务平台务必选 **Web服务**（不是 Web端(JS API)，那个不能调 REST 接口）→ 提交，复制 Key。
+4. Key 写进 `local.env`：`AMAP_KEY=xxx`（不进 git）。
+5. 跑一次 `PYTHONIOENCODING=utf-8 uv run python scripts/geocode_attractions.py`，给 203 个景点补经纬度（约 1 分钟，只跑一次，结果进 attractions.json）。
+
+个人开发者有免费日配额，我们的用量：地理编码一次性 203 次，之后每张行程单几次周边搜索，远低于额度。
+
+## 海报与主视觉（演示素材）
+
+`receptionist/static/gen/` 下四张 AI 底图（蓝调时刻写实风，每张只调过一次 `gemini-3-pro-image-preview`，喂了手册实拍图作结构参考）：
+`kv_wuhan.png` 黄鹤楼+长江大桥、`bg_zhiminli.png` 智民里、`bg_jianghanguan.png` 江汉关、`bg_dawn_bridge.png` 清晨大桥。
+文字、徽标、"AI 生成示意图"标注全部由 `scripts/make_posters.py` 用 PIL 合成，输出 `poster_community.png`（拍一拍 → 社区卡）、`poster_saig.png`（→ SAIG 卡）、`poster_cover.png`（视频封面）、`poster_ending.png`（视频结尾）。改文案重跑脚本即可，不再花钱。生图入口是 `receptionist/imagegen.py`（`IMAGE_API_KEY`）。
+
 ## 分工（见实施计划 Task 7 / 8）
 
 - 后端与接口：已完成基础版。
@@ -99,3 +117,6 @@ PYTHONIOENCODING=utf-8 uv run python tests/selftest_four.py http://localhost:876
 - 不在武汉，演示用手册图模拟拍摄；拍一拍对手册没覆盖的店面只能按街区介绍。
 - 《武汉概览》统计口径为 2020 年；交通时长和餐饮费用是粗估并在界面标明。
 - 视觉识别偶有认错，低置信会反问；演示前跑一遍回归脚本。
+- 行程排序：一天内按坐标最近邻排，时间账超预算先砍非必游、最省时间的站，空出的时间补近处短站（`backfilled`）。
+- 高德接口是国内直连，代码里已绕过 `HTTPS_PROXY`；但若本机开了 TUN/虚拟网卡模式的代理（DNS 解析到 198.18.x.x），要在代理里给 `restapi.amap.com` 加直连规则，否则周边搜索会报 URLError，界面会显示"周边搜索失败"而不是崩。
+- 模型/网络异常统一翻成人话（密钥无效、超时、限流），拍一拍失败返回"没看成"卡，行程单抽参失败按默认排并在 notes 里说明。

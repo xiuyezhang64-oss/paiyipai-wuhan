@@ -12,6 +12,7 @@ EXPECT = {
     "huanghelou": "黄鹤楼公园", "jianghanguan": "江汉关博物馆", "daqiao": "武汉长江大桥", "shengbo": "湖北省博物馆",
     "food1": "黎黄陂路", "food2": "户部巷",
     "bianzhong": "编钟", "goujianjian": "勾践剑", "reganmian": "热干面", "doupi": "豆皮", "menu": "菜单",
+    "poster_community": "数命 SPU 社区", "poster_saig": "SAIG",
     "lifen": None, "cat": None, "blur": None,
 }
 

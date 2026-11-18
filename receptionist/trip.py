@@ -141,8 +141,8 @@ def plan_trip(days: int = 2, interests: list[str] | None = None, month: int | No
             "day": d,
             "area": main_district if main_district else bank,
             "bank": bank,
-            "stops": [{k: a.get(k, "") for k in ("name", "category", "district", "address", "ticket", "hours", "duration_hours", "metro", "summary", "level", "tags")} for a in stops],
-            "food": [{k: f.get(k, "") for k in ("name", "address", "summary")} for f in food_pick],
+            "stops": [{k: a.get(k, "") for k in ("name", "category", "district", "address", "ticket", "hours", "duration_hours", "metro", "summary", "level", "tags", "lng", "lat")} for a in stops],
+            "food": [{k: f.get(k, "") for k in ("name", "address", "summary", "lng", "lat")} for f in food_pick],
             "total_hours": round(hours, 1),
         })
 

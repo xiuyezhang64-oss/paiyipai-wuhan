@@ -24,7 +24,7 @@ if _env.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip())
 
-from . import itinerary, llm, recognize, vision  # noqa: E402
+from . import amap, itinerary, llm, recognize, vision  # noqa: E402
 from .kb import get_kb  # noqa: E402
 from .trip import plan_trip  # noqa: E402
 
@@ -70,7 +70,7 @@ async def chat(req: ChatReq) -> StreamingResponse:
             async for ev in llm.chat_stream(msgs):
                 yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
         except Exception as e:  # noqa: BLE001
-            yield f"data: {json.dumps({'type': 'error', 'message': f'{type(e).__name__}: {e}'}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': llm.friendly_error(e)}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
@@ -90,16 +90,34 @@ async def about() -> dict:
     return ABOUT
 
 
+@app.get("/api/nearby")
+async def nearby(lng: float, lat: float, kw: str = "", cat: str = "吃的", radius: int = 600) -> dict:
+    """某一站附近有什么：按类别（吃的/咖啡奶茶/便利店/厕所/药店）或关键词（臭豆腐）。高德周边搜索，按距离排。"""
+    kw = kw.strip()[:20]
+    radius = max(100, min(radius, 2000))
+    r = await amap.nearby(lng, lat, keywords=kw, category=cat, radius=radius)
+    r["categories"] = list(amap.CATEGORIES)
+    return r
+
+
 @app.post("/api/see")
 async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
     data = await image.read()
     if len(data) > 5 * 1024 * 1024:
-        raise HTTPException(413, "图片超过 5MB")
-    vr = await vision.see(data, hint, image.content_type or "image/jpeg")
+        return {"kind": "unknown", "message": "这张图超过 5MB 了，手机拍照时选「小尺寸」或截个图再发我。"}
+    if not data:
+        return {"kind": "unknown", "message": "没收到图片，再选一张试试。"}
+    mime = image.content_type or "image/jpeg"
+    if not mime.startswith("image/"):
+        return {"kind": "unknown", "message": "我只认图片（jpg / png / webp），这个文件不是图。"}
+    try:
+        vr = await vision.see(data, hint, mime)
+    except Exception as e:  # noqa: BLE001
+        return {"kind": "unknown", "message": "这张我没看成：" + llm.friendly_error(e), "error": type(e).__name__}
     card = recognize.build_card(vr)
     if card["kind"] == "card" and card["type"] in ("landmark", "relic", "food"):
         try:
-            intro, caption = await asyncio.to_thread(llm.write_card_text, card)
+            intro, caption = await itinerary._maybe_thread(llm.write_card_text, card)
             card["intro"] = card["intro"] or intro
             card["caption"] = caption
         except Exception as e:  # noqa: BLE001
@@ -109,7 +127,7 @@ async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
         if lines:
             try:
                 lang = "zh" if hint and "中文" in hint else ("ja" if hint and ("日本" in hint or "日语" in hint) else "en")
-                card["menu"] = await asyncio.to_thread(llm.write_menu, lines, lang)
+                card["menu"] = await itinerary._maybe_thread(llm.write_menu, lines, lang)
                 card["intro"] = card["menu"].get("tip", "")
             except Exception as e:  # noqa: BLE001
                 card.setdefault("warnings", []).append(f"菜单翻译失败：{type(e).__name__}")
@@ -130,9 +148,20 @@ class ItineraryReq(BaseModel):
 
 @app.post("/api/itinerary")
 async def itinerary_api(req: ItineraryReq) -> dict:
-    today = _date.fromisoformat(req.today) if req.today else _date.today()
-    return await itinerary.build(req.text, today=today, llm_extract=llm.extract_trip_params, llm_write=llm.write_itinerary_summary,
+    if not req.text.strip():
+        raise HTTPException(400, "说一句你的需求，比如「下周末两天带孩子」。")
+    try:
+        today = _date.fromisoformat(req.today) if req.today else _date.today()
+    except ValueError:
+        today = _date.today()
+    return await itinerary.build(req.text[:200], today=today, llm_extract=llm.extract_trip_params, llm_write=llm.write_itinerary_summary,
                                  choices=req.choices, params_override=req.params)
+
+
+@app.exception_handler(Exception)
+async def _unhandled(request, exc: Exception):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=500, content={"error": llm.friendly_error(exc), "type": type(exc).__name__})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

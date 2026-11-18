@@ -6,7 +6,7 @@ import inspect
 import re
 from datetime import date, timedelta
 
-from . import dates, trip, weather
+from . import dates, geo, trip, weather
 from .kb import get_kb
 
 WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -15,6 +15,8 @@ DAY_START = {"relaxed": 9.5, "normal": 9.0, "packed": 8.5}
 TRANSIT_SAME_DISTRICT, TRANSIT_CROSS = 0.33, 0.75   # 小时
 MEAL = 1.25
 BUFFER = 0.5
+OVERRUN_TOLERANCE = 0.3   # 小时：账只超一点点不砍站
+BACKFILL_MAX_KM = 6.0     # 砍站后补的站离最后一站不超过这个距离
 TRANSIT_COST_PER_HOP = {"same": 6, "cross": 20}     # 元/人：地铁 vs 打车粗估
 MEAL_RANGE = {"relaxed": (60, 150), "normal": (80, 200), "packed": (80, 200)}  # 元/人/天
 INDOOR = ("文博", "演艺", "科技研学", "商圈")
@@ -51,18 +53,21 @@ def schedule_day(stops: list[dict], d: date, pace: str, meal_first: bool = False
         t += dur
         if i < len(stops) - 1:
             cross = s.get("district") != stops[i + 1].get("district")
-            hop = TRANSIT_CROSS if cross else TRANSIT_SAME_DISTRICT
-            item["transit_next"] = ("跨区" if cross else "同片区") + f"约 {int(hop * 60)} 分钟"
+            hop_fb = TRANSIT_CROSS if cross else TRANSIT_SAME_DISTRICT
+            hop = geo.transit_hours(s, stops[i + 1], hop_fb)
+            item["transit_next"] = geo.transit_label(s, stops[i + 1], ("跨区" if cross else "同片区") + f"约 {int(hop_fb * 60)} 分钟")
             t += hop
+        item["nav"] = geo.nav_url(s)
         out.append(item)
     return out
 
 
 def time_account(stops: list[dict], pace: str) -> dict:
     visit = sum(float(s.get("duration_hours") or 2) for s in stops)
-    transit = sum(TRANSIT_CROSS if a.get("district") != b.get("district") else TRANSIT_SAME_DISTRICT for a, b in zip(stops, stops[1:]))
+    transit = sum(geo.transit_hours(a, b, TRANSIT_CROSS if a.get("district") != b.get("district") else TRANSIT_SAME_DISTRICT)
+                  for a, b in zip(stops, stops[1:]))
     total = round(visit + transit + MEAL + BUFFER, 1)
-    return {"visit": round(visit, 1), "transit": round(transit, 1), "meal": MEAL, "buffer": BUFFER, "total": total,
+    return {"visit": round(visit, 1), "transit": round(transit, 1), "meal": MEAL, "buffer": BUFFER, "total": total, "route_km": geo.route_km(stops),
             "budget": round(trip.HOURS_PER_DAY.get(pace, 7.5) + MEAL + BUFFER, 1)}
 
 
@@ -74,8 +79,8 @@ def _ticket_price(t: str) -> int:
 def cost_account(stops: list[dict], people: int = 1, pace: str = "normal") -> dict:
     people = max(1, int(people or 1))
     tickets = sum(_ticket_price(s.get("ticket", "")) for s in stops) * people
-    hops = [("cross" if a.get("district") != b.get("district") else "same") for a, b in zip(stops, stops[1:])]
-    transit = (sum(TRANSIT_COST_PER_HOP[h] for h in hops) + 10) * people
+    transit = (sum(geo.transit_cost(a, b, TRANSIT_COST_PER_HOP["cross" if a.get("district") != b.get("district") else "same"])
+                   for a, b in zip(stops, stops[1:])) + 10) * people
     lo, hi = MEAL_RANGE.get(pace, (80, 200))
     return {"tickets": tickets, "transit": transit, "meal_range": f"{lo * people}–{hi * people}",
             "total_range": f"{tickets + transit + lo * people}–{tickets + transit + hi * people}", "people": people,
@@ -98,7 +103,7 @@ def reason_for(s: dict, idx: int, d: date, wx: dict | None, is_last: bool = Fals
         bits.append("周末 5A 景区建议开门就到")
     if wx and wx.get("max", 0) >= 34 and s.get("category") not in INDOOR:
         bits.append("高温天，户外排在早晚")
-    return "；".join(bits) or "顺路，和前后站同片区"
+    return "；".join(bits) or "离上一站最近，顺路"
 
 
 DECISIONS = {
@@ -141,6 +146,47 @@ def apply_choice(key: str, label: str, stops: list[dict]) -> tuple[list[dict], b
     return stops, False
 
 
+def _pick_trim(raw: list[dict], pace: str, protect: set[str]) -> dict:
+    """选要砍的站：第一站不砍；优先砍不在必游/用户点名里的；同级里砍去掉后最省时间的（远的、长的）。"""
+    base = time_account(raw, pace)["total"]
+    best, best_key = raw[-1], None
+    for s in raw[1:]:
+        rest = [x for x in raw if x is not s]
+        saved = base - time_account(geo.order_by_distance(rest), pace)["total"]
+        key = (any(m and (m in s["name"] or s["name"] in m) for m in protect), s.get("level") == "5A", -saved)
+        if best_key is None or key < best_key:
+            best, best_key = s, key
+    return best
+
+
+def _backfill(raw: list[dict], pace: str, kb, banned: set[str], tags: set[str], month: int, interests: list[str]) -> list[str]:
+    """砍站后把空出来的时间用短途近站填上：同片区、离最后一站近、时长塞得下。返回补上的站名。"""
+    if not raw or not geo.has_coord(raw[-1]):
+        return []
+    bank = trip.BANK.get(raw[-1].get("district") or "", "武昌")
+    added = []
+    for _ in range(2):
+        budget = time_account(raw, pace)["budget"]
+        cands = []
+        for a in kb.attractions:
+            if a["name"] in banned or a.get("category") == "美食街区" or not geo.has_coord(a):
+                continue
+            if trip.BANK.get(a.get("district") or "", "武昌") != bank or a.get("district") in trip.SUBURBS:
+                continue
+            km = geo.distance_km(raw[-1], a) or 99
+            if km > BACKFILL_MAX_KM or time_account(raw + [a], pace)["total"] > budget + OVERRUN_TOLERANCE:
+                continue
+            cands.append((-(trip.score(a, tags, month, True, 1, interests)), km, a))
+        if not cands:
+            break
+        cands.sort(key=lambda c: (c[0], c[1]))
+        pick = cands[0][2]
+        raw.append({k: pick.get(k, "") for k in ("name", "category", "district", "address", "ticket", "hours", "duration_hours", "metro", "summary", "level", "tags", "lng", "lat")})
+        banned.add(pick["name"])
+        added.append(pick["name"])
+    return added
+
+
 def _reorder_for_weather(stops: list[dict], wx: dict | None) -> list[dict]:
     if not wx:
         return stops
@@ -171,9 +217,13 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
         params.update({k: v for k, v in params_override.items() if k in params and v not in (None, "")})
         if params_override.get("start"):
             start = date.fromisoformat(params_override["start"])
-    elif llm_extract:
-        extracted = await _maybe_thread(llm_extract, text, today) or {}
-        params.update({k: v for k, v in extracted.items() if k in params and v not in (None, "", [])})
+    degraded = []
+    if not params_override and llm_extract:
+        try:
+            extracted = await _maybe_thread(llm_extract, text, today) or {}
+            params.update({k: v for k, v in extracted.items() if k in params and v not in (None, "", [])})
+        except Exception as e:  # noqa: BLE001
+            degraded.append(f"没能用模型读懂你的话（{type(e).__name__}），先按「{params['days']} 天、常规节奏」排，你可以改一句再试。")
     if n and not params_override:
         params["days"] = n
     start = start_override or start or today + timedelta(days=1)
@@ -192,10 +242,23 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
         p = trip.plan_trip(days=1, interests=params["interests"], month=d.month, pace=params["pace"], party=params["party"],
                            first_time=True, must_include=must, exclude=closed | used)
         day = p["plan"][0]
-        raw = _reorder_for_weather(day["stops"], wx_i)
+        raw = _reorder_for_weather(geo.order_by_distance(day["stops"]), wx_i)
         trimmed = []
-        while len(raw) > 1 and time_account(raw, params["pace"])["total"] > time_account(raw, params["pace"])["budget"]:
-            trimmed.append(raw.pop()["name"])  # 账超了就砍最后一站，而不是假装来得及
+        protect = set(params["must"]) | set(trip.MUST_SEE)
+        while len(raw) > 1 and time_account(raw, params["pace"])["total"] > time_account(raw, params["pace"])["budget"] + OVERRUN_TOLERANCE:
+            victim = _pick_trim(raw, params["pace"], protect)  # 账超了就砍站，而不是假装来得及：先砍非必游、最省时间的
+            raw.remove(victim)
+            trimmed.append(victim["name"])
+            raw = geo.order_by_distance(raw)
+        backfilled = []
+        if trimmed:  # 砍掉的是远/长的站，空出的时间补一两个近的短站
+            tags = set()
+            for it in params["interests"]:
+                tags |= set(trip.INTEREST_TAGS.get(it, [it]))
+            if params["party"] in ("亲子", "家庭", "带孩子"):
+                tags.add("亲子")
+            backfilled = _backfill(raw, params["pace"], kb, closed | used | set(trimmed) | {s["name"] for s in raw} | {f["name"] for f in day["food"]},
+                                   tags, d.month, params["interests"])
         key = decision_key([s["name"] for s in raw], [f["name"] for f in day["food"]])
         meal_first = False
         if key and key in choices:
@@ -213,15 +276,17 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
         notable_closed = sorted(n for n in closed if any(a["name"] == n and (a.get("level") in ("5A", "4A") or a.get("category") == "文博") for a in kb.attractions))
         entry = {"date": d.isoformat(), "weekday": WEEKDAYS[d.weekday()], "area": day["area"], "stops": stops,
                  "food": [{"name": f["name"], "when": next((x["meal_before"] for x in stops if x.get("meal_before")), "12:30"),
-                           "before": next((x["name"] for x in stops if x.get("meal_before")), ""), "summary": f.get("summary", "")} for f in day["food"]],
+                           "before": next((x["name"] for x in stops if x.get("meal_before")), ""), "summary": f.get("summary", ""),
+                           "nav": geo.nav_url(f)} for f in day["food"]],
                  "time_account": time_account(stops, params["pace"]),
                  "cost_account": cost_account(stops, params.get("people", 1), params["pace"]),
-                 "closed_avoided": notable_closed[:3], "trimmed": trimmed}
+                 "closed_avoided": notable_closed[:3], "trimmed": trimmed, "backfilled": backfilled}
         entry["decision"] = decision_for(entry, choices)
         plan_days.append(entry)
 
     notes = [f"{e['weekday']}（{e['date']}）闭馆已避开：{'、'.join(e['closed_avoided'])}" for e in plan_days if e["closed_avoided"]]
-    notes += [f"Day {i + 1} 时间账超预算，砍掉了：{'、'.join(e['trimmed'])}" for i, e in enumerate(plan_days) if e["trimmed"]]
+    notes += [f"Day {i + 1} 时间账超预算，砍掉了：{'、'.join(e['trimmed'])}" + (f"，补了近处的：{'、'.join(e['backfilled'])}" if e.get("backfilled") else "")
+              for i, e in enumerate(plan_days) if e["trimmed"]]
     if any(w["source"] == "climate" for w in wx):
         notes.append("出发日超出 15 天预报范围，天气按月气候估计。")
     notes.append("门票按手册标价，以景区当日公告为准；博物馆多需提前预约。")
@@ -231,5 +296,11 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
               "choices": choices, "notes": notes, "summary": ""}
     result["decided"] = [e["decision"] for e in plan_days if e["decision"] and e["decision"].get("chosen")]
     if llm_write:
-        result["summary"] = (await _maybe_thread(llm_write, result)) or ""
+        try:
+            result["summary"] = (await _maybe_thread(llm_write, result)) or ""
+        except Exception as e:  # noqa: BLE001
+            degraded.append(f"总述没写出来（{type(e).__name__}），行程本身不受影响。")
+    if degraded:
+        result["notes"] = degraded + result["notes"]
+        result["degraded"] = degraded
     return result
