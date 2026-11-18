@@ -38,6 +38,14 @@ uv run uvicorn receptionist.app:app --port 8765
 
 手机和电脑都打开 http://localhost:8765 。天气用 Open‑Meteo（免 key，15 天内预报，超出按月气候估计并标注）。
 
+## 公网体验地址
+
+```powershell
+.\scripts\start_public.ps1
+```
+
+起本地服务（只监听 127.0.0.1:8765）和一条 Cloudflare 临时隧道，打印 `https://xxx.trycloudflare.com`。窗口开着地址就有效，Ctrl+C 停止；每次重启地址会变，电脑要保持开机联网。需要 cloudflared（官方发布页下载，放到 `%USERPROFILE%	ools\cloudflared\` 或 PATH）。本机有 VPN 虚拟网卡时 QUIC 不通，脚本已固定用 `--protocol http2`。脚本会设 `TRUSTED_IP_HEADER=cf-connecting-ip`，限流按访客真实 IP 计。
+
 ## 接口
 
 - `POST /api/see`（multipart `image`，可选 `hint`）→ 识别卡 / 反问 / 不认识
