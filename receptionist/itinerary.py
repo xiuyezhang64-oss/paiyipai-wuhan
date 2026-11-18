@@ -31,6 +31,14 @@ def closed_on(a: dict, d: date) -> bool:
     return False
 
 
+def needs_booking(ticket: str) -> bool:
+    """散客需要"提前"预约才标。现场扫码、仅团队、仅樱花季、"详见官方"这类不算，免得提醒人去办一件不用办的事。"""
+    t = ticket or ""
+    if "预约" not in t or "无需预约" in t:
+        return False
+    return not any(w in t for w in ("现场", "团队", "樱花季", "详见官方"))
+
+
 def _fmt(h: float) -> str:
     return f"{int(h):02d}:{int(round((h - int(h)) * 60)):02d}"
 
@@ -58,6 +66,9 @@ def schedule_day(stops: list[dict], d: date, pace: str, meal_first: bool = False
             item["transit_next"] = geo.transit_label(s, stops[i + 1], ("跨区" if cross else "同片区") + f"约 {int(hop_fb * 60)} 分钟")
             t += hop
         item["nav"] = geo.nav_url(s)
+        tk = s.get("ticket", "") or ""
+        if needs_booking(tk):  # 只转述手册原文，不编预约网址
+            item["booking"] = {"how": tk, "query": f"{s.get('name', '')} 预约"}
         out.append(item)
     return out
 
@@ -295,6 +306,8 @@ async def build(text: str, today: date | None = None, llm_extract=None, llm_writ
               "decision": next((e["decision"] for e in plan_days if e["decision"] and not e["decision"].get("chosen")), None),
               "choices": choices, "notes": notes, "summary": ""}
     result["decided"] = [e["decision"] for e in plan_days if e["decision"] and e["decision"].get("chosen")]
+    result["todo"] = [{"name": s["name"], "date": e["date"], "weekday": e["weekday"], "how": s["booking"]["how"], "query": s["booking"]["query"]}
+                      for e in plan_days for s in e["stops"] if s.get("booking")]
     if llm_write:
         try:
             result["summary"] = (await _maybe_thread(llm_write, result)) or ""

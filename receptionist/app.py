@@ -7,11 +7,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import uuid
+from collections import OrderedDict
 from datetime import date as _date
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,7 +26,8 @@ if _env.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip())
 
-from . import amap, itinerary, llm, recognize, vision  # noqa: E402
+from . import amap, ics, itinerary, llm, recognize, sticker, vision  # noqa: E402
+from .ratelimit import limit  # noqa: E402
 from .kb import get_kb  # noqa: E402
 from .trip import plan_trip  # noqa: E402
 
@@ -34,12 +37,15 @@ app = FastAPI(title="武汉数命 SPU 城市 AI 接待员")
 
 
 class Msg(BaseModel):
-    role: str
-    content: str
+    role: str = Field(max_length=20)
+    content: str = Field(max_length=2000)      # 限流按次数算，所以单次输入也要有上限，否则一次请求就能塞满上下文
 
 
 class ChatReq(BaseModel):
-    messages: list[Msg] = Field(min_length=1)
+    messages: list[Msg] = Field(min_length=1, max_length=30)
+
+
+MAX_IMAGE = 5 * 1024 * 1024
 
 
 @app.on_event("startup")
@@ -59,7 +65,7 @@ async def health() -> dict:
     return {"ok": True, "model": llm.model_name(), "chunks": len(kb.chunks), "attractions": len(kb.attractions), "routes": len(kb.routes)}
 
 
-@app.post("/api/chat")
+@app.post("/api/chat", dependencies=[Depends(limit("llm"))])
 async def chat(req: ChatReq) -> StreamingResponse:
     msgs = [m.model_dump() for m in req.messages if m.role in ("user", "assistant") and m.content.strip()]
     if not msgs or msgs[-1]["role"] != "user":
@@ -90,7 +96,7 @@ async def about() -> dict:
     return ABOUT
 
 
-@app.get("/api/nearby")
+@app.get("/api/nearby", dependencies=[Depends(limit("nearby"))])
 async def nearby(lng: float, lat: float, kw: str = "", cat: str = "吃的", radius: int = 600) -> dict:
     """某一站附近有什么：按类别（吃的/咖啡奶茶/便利店/厕所/药店）或关键词（臭豆腐）。高德周边搜索，按距离排。"""
     kw = kw.strip()[:20]
@@ -100,10 +106,13 @@ async def nearby(lng: float, lat: float, kw: str = "", cat: str = "吃的", radi
     return r
 
 
-@app.post("/api/see")
+@app.post("/api/see", dependencies=[Depends(limit("llm"))])
 async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
-    data = await image.read()
-    if len(data) > 5 * 1024 * 1024:
+    hint = (hint or "")[:100]
+    if (image.size or 0) > MAX_IMAGE:
+        return {"kind": "unknown", "message": "这张图超过 5MB 了，手机拍照时选「小尺寸」或截个图再发我。"}
+    data = await image.read(MAX_IMAGE + 1)      # 最多读 5MB+1，不把超大文件整个读进内存
+    if len(data) > MAX_IMAGE:
         return {"kind": "unknown", "message": "这张图超过 5MB 了，手机拍照时选「小尺寸」或截个图再发我。"}
     if not data:
         return {"kind": "unknown", "message": "没收到图片，再选一张试试。"}
@@ -114,7 +123,7 @@ async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
         vr = await vision.see(data, hint, mime)
     except Exception as e:  # noqa: BLE001
         return {"kind": "unknown", "message": "这张我没看成：" + llm.friendly_error(e), "error": type(e).__name__}
-    card = recognize.build_card(vr)
+    card = recognize.build_card(vr, hint)
     if card["kind"] == "card" and card["type"] in ("landmark", "relic", "food"):
         try:
             intro, caption = await itinerary._maybe_thread(llm.write_card_text, card)
@@ -136,7 +145,23 @@ async def see(image: UploadFile = File(...), hint: str = Form("")) -> dict:
     if card["kind"] == "card" and card["type"] == "poster":
         card["intro"] = ABOUT["community"]["text"] if card["topic"] == "community" else "；".join(ABOUT["saig"]["facts"][:3])
     card["seen"] = {"type": vr.type, "candidates": vr.candidates, "ocr_text": vr.ocr_text[:200]}
+    sname = recognize.sticker_name(card)
+    if sname:
+        card["sticker"] = {"name": sname, "ready": sticker.path_for(sname).exists(), "url": sticker.url_for(sname)}
     return card
+
+
+class StickerReq(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    kind: str = "landmark"
+
+
+@app.post("/api/sticker", dependencies=[Depends(limit("sticker"))])
+async def sticker_api(req: StickerReq) -> dict:
+    """Q 版打卡贴纸。只给知识库里有的名字做（防止被当成免费生图接口），同名全站只生成一次。"""
+    if req.name not in recognize.sticker_names():
+        return {"error": "这个地方还不在我的手册里，暂时做不了贴纸。"}
+    return await sticker.get_or_make(req.name, req.kind)
 
 
 class ItineraryReq(BaseModel):
@@ -146,7 +171,19 @@ class ItineraryReq(BaseModel):
     params: dict | None = None                # 上次返回的 params 原样回传 → 不再调模型抽参
 
 
-@app.post("/api/itinerary")
+_TRIPS: OrderedDict[str, dict] = OrderedDict()   # 最近生成的行程单，供 .ics 下载；内存 LRU
+
+
+@app.get("/api/itinerary/{trip_id}.ics")
+async def itinerary_ics(trip_id: str) -> Response:
+    r = _TRIPS.get(trip_id)
+    if not r:
+        raise HTTPException(404, "这张行程单过期了，重新生成一次再加日历。")
+    return Response(ics.build(r, uid_prefix=trip_id), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="wuhan-trip-{trip_id}.ics"'})
+
+
+@app.post("/api/itinerary", dependencies=[Depends(limit("llm"))])
 async def itinerary_api(req: ItineraryReq) -> dict:
     if not req.text.strip():
         raise HTTPException(400, "说一句你的需求，比如「下周末两天带孩子」。")
@@ -154,13 +191,18 @@ async def itinerary_api(req: ItineraryReq) -> dict:
         today = _date.fromisoformat(req.today) if req.today else _date.today()
     except ValueError:
         today = _date.today()
-    return await itinerary.build(req.text[:200], today=today, llm_extract=llm.extract_trip_params, llm_write=llm.write_itinerary_summary,
-                                 choices=req.choices, params_override=req.params)
+    r = await itinerary.build(req.text[:200], today=today, llm_extract=llm.extract_trip_params, llm_write=llm.write_itinerary_summary,
+                              choices=req.choices, params_override=req.params)
+    tid = uuid.uuid4().hex[:12]
+    _TRIPS[tid] = r
+    while len(_TRIPS) > 300:
+        _TRIPS.popitem(last=False)
+    r["id"], r["ics"] = tid, f"/api/itinerary/{tid}.ics"
+    return r
 
 
 @app.exception_handler(Exception)
 async def _unhandled(request, exc: Exception):
-    from fastapi.responses import JSONResponse
     return JSONResponse(status_code=500, content={"error": llm.friendly_error(exc), "type": type(exc).__name__})
 
 

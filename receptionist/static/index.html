@@ -77,6 +77,10 @@
   .stop:last-of-type{border-bottom:0}
   .stop .tm{font-variant-numeric:tabular-nums;color:var(--blue-d);font-weight:600;font-size:13px}
   .stop .why{display:block;color:var(--muted);font-size:13px}
+  .acts{padding:8px 14px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap} .acts .cal{text-decoration:none;background:var(--blue-d);color:#fff;border-color:var(--blue-d)}
+  .todo{margin:8px 14px 0;background:var(--gold-l);border-radius:10px;padding:8px 10px;font-size:14px} .todo-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;flex-wrap:wrap}
+  .todo .why{display:block;color:var(--muted);font-size:12.5px} .book-tip{flex-basis:100%;margin-top:2px} .stop .bk{color:#b45309}
+  .src a,.book-tip a{color:inherit;text-decoration:underline;font-weight:600}
   .nearbox{grid-column:1/-1;background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:4px}
   .nearbox .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px} .nearbox .chip.on{background:var(--blue-d);color:#fff;border-color:var(--blue-d)}
   .nearbox .kwrow{display:flex;gap:6px;margin-bottom:6px} .nearbox .kw{flex:1;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px;background:var(--panel);color:var(--ink)}
@@ -197,7 +201,7 @@ async function see(file, hint = '', replace = null){
   const fd = new FormData(); fd.append('image', file, file.name || 'photo.jpg'); if (hint) fd.append('hint', hint);
   try{
     const r = await fetch('/api/see', {method:'POST', body: fd});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok){ let m = 'HTTP ' + r.status; try{ const j = await r.json(); m = j.error || j.detail || m; }catch(_){} throw new Error(m); }
     renderSee(card, await r.json(), url, file);
   }catch(err){ card.querySelector('.loading').innerHTML = `<span class="err">识别失败：${esc(err.message)}</span>`; }
 }
@@ -225,6 +229,7 @@ function renderSee(card, d, url, file){
   if (d.tips_hint) h += `<div class="sec"><h4>📷 这张照片</h4><div class="spot">${esc(d.tips_hint)}</div></div>`;
   if (d.caption) h += `<div class="sec"><h4>朋友圈文案</h4><div class="cap"><span>${esc(d.caption)}</span><button class="mini copy">复制</button></div></div>`;
   if (['landmark', 'relic', 'food', 'poster'].includes(d.type)) h += `<div class="sec"><button class="btn poster-btn">🖼️ 保存打卡海报</button> <span class="src">合成一张带讲解和盖章的图，直接发朋友圈</span></div>`;
+  if (d.sticker) h += `<div class="sec"><button class="btn sticker-btn">🐬 领 Q 版打卡贴纸</button> <span class="src">汉小豚和「${esc(d.name)}」的合影贴纸</span><div class="sticker-out"></div></div>`;
   if (d.related && d.related.length) h += `<div class="sec"><h4>顺路还能去</h4><div class="chips">${d.related.map(r => `<span class="chip q">${esc(r)}怎么样？</span>`).join('')}</div></div>`;
   if (d.type === 'poster') h += `<div class="sec"><div class="chips"><span class="chip q">${d.topic === 'saig' ? 'SAIG 大赛怎么报名？' : '数命 SPU 社区怎么参与？'}</span><span class="chip about">关于我</span></div></div>`;
   if (d.source_pages && d.source_pages.length) h += `<div class="src">出处：《2026 武汉旅游产品手册》p.${d.source_pages.join(', ')}</div>`;
@@ -234,6 +239,7 @@ function renderSee(card, d, url, file){
   const cp = card.querySelector('.copy'); if (cp) cp.onclick = () => { navigator.clipboard?.writeText(d.caption); cp.textContent = '已复制'; };
   if (d.stamp && d.stamp.earned) earn(d.stamp.id);
   const pb = card.querySelector('.poster-btn'); if (pb) pb.onclick = () => makePoster(card, d, url);
+  const sb = card.querySelector('.sticker-btn'); if (sb) sb.onclick = () => makeSticker(card, d);
   speak((d.name || '') + '。' + (d.intro || ''));
 }
 
@@ -296,6 +302,32 @@ async function makePoster(card, d, url){
 $('#tripBtn').onclick = () => { $('#tripbox').classList.toggle('show'); $('#tripText').focus(); };
 $('#chips').addEventListener('click', e => { if (e.target.classList.contains('chip')) $('#tripText').value = e.target.textContent; });
 $('#tripGo').onclick = () => itinerary($('#tripText').value);
+// 预约：手册只写了"官方公众号预约"，没有网址，所以不编链接——复制搜索词，带用户去微信搜
+function goBook(btn){
+  const q = btn.dataset.q;
+  try { navigator.clipboard?.writeText(q); } catch(e){}
+  let tip = btn.parentElement.querySelector('.book-tip');
+  if (!tip){ tip = el('<div class="book-tip src"></div>'); btn.parentElement.appendChild(tip); }
+  tip.innerHTML = `已复制「${esc(q)}」。可以打开微信 → 搜一搜 → 粘贴，找带"官方"认证的公众号；具体入口以景区公告为准。 <a href="weixin://">打开微信</a>`;
+  btn.textContent = '已复制';
+}
+async function makeSticker(card, d){
+  const btn = card.querySelector('.sticker-btn'); const out = card.querySelector('.sticker-out');
+  btn.disabled = true;
+  try{
+    let j;
+    if (d.sticker.ready) j = {url: d.sticker.url};   // 已经做好的贴纸是静态文件，直接用，不占限流名额
+    else {
+      btn.textContent = '汉小豚在画…（约 20 秒）';
+      const r = await fetch('/api/sticker', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name: d.sticker.name, kind: d.type})});
+      j = await r.json();
+      if (!r.ok || j.error || !j.url) throw new Error(j.error || j.detail || ('HTTP ' + r.status));
+      d.sticker.ready = true;
+    }
+    out.innerHTML = `<img src="${esc(j.url)}" alt="Q 版贴纸" style="width:62%;max-width:260px;border-radius:14px;display:block;margin:6px auto"><div class="src" style="text-align:center">长按保存当表情，或 <a href="${esc(j.url)}" download="hanxiaotun-${esc(d.name)}.png">下载</a> · AI 生成</div>`;
+    btn.textContent = '🐬 Q 版贴纸已领';
+  }catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; btn.disabled = false; btn.textContent = '🐬 再试一次'; }
+}
 const NEAR_CATS = ['吃的', '咖啡奶茶', '便利店', '厕所', '药店'];
 function toggleNearby(btn){
   const row = btn.closest('.stop');
@@ -309,6 +341,7 @@ function toggleNearby(btn){
     try{
       const q = new URLSearchParams({lng: btn.dataset.lng, lat: btn.dataset.lat, cat, kw: kw || ''});
       const r = await fetch('/api/nearby?' + q); const d = await r.json();
+      if (!r.ok) throw new Error(d.error || d.detail || ('HTTP ' + r.status));
       list.className = 'list';
       if (!d.items || !d.items.length){ list.innerHTML = `<span class="src">${esc(d.reason || '附近 600 米没找到，换个词试试')}</span>`; return; }
       list.innerHTML = d.items.map(p => `<div class="poi"><a href="${esc(p.nav)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b></a> <span class="src">${p.distance_m} 米${p.rating ? ' · ' + esc(p.rating) + ' 分' : ''}${p.cost ? ' · 人均 ' + esc(p.cost) : ''}</span><span class="why">${esc(p.type)}${p.address ? ' · ' + esc(p.address) : ''}</span></div>`).join('');
@@ -335,6 +368,8 @@ function renderItinerary(card, d, text){
   const p = d.params;
   let h = `<div class="th">🗺️ 武汉 ${p.days} 日行程单 · ${esc(p.start)} 出发<small>${[p.party, (p.interests||[]).filter(x => x !== p.party).join('·'), p.people > 1 ? p.people + ' 人' : '', {relaxed:'慢节奏', normal:'正常节奏', packed:'紧凑'}[p.pace]].filter(Boolean).join(' · ')}</small></div>`;
   if (d.summary) h += `<div class="sum">${md(d.summary)}</div>`;
+  h += `<div class="acts">${d.ics ? `<a class="btn cal" href="${esc(d.ics)}">📅 加到日历</a>` : ''}<span class="src">每站带地址、导航和提醒${d.todo && d.todo.length ? '，要预约的前一晚提醒你' : ''}</span></div>`;
+  if (d.todo && d.todo.length) h += `<div class="todo"><b>出发前要办</b>${d.todo.map(t => `<div class="todo-i"><span>预约 <b>${esc(t.name)}</b>（${esc(t.weekday)} ${esc(t.date.slice(5))} 去）<span class="why">手册：${esc(t.how)}</span></span><button class="mini book" data-q="${esc(t.query)}">去预约</button></div>`).join('')}</div>`;
   d.days.forEach((day, i) => {
     const w = d.weather[i];
     h += `<div class="day"><h4><span>Day ${i+1} · ${esc(day.weekday)} ${esc(day.date)} · ${esc(day.area)}</span>${w ? `<span class="wx">${esc(w.code)} ${w.min}–${w.max}℃ · 降水 ${w.rain_prob}%${w.source === 'climate' ? '（气候估计）' : ''}</span>` : ''}</h4>`;
@@ -343,7 +378,7 @@ function renderItinerary(card, d, text){
     day.stops.forEach(s => {
       if (foodRow && !foodDone && s.name === day.food[0].before){ h += foodRow; foodDone = true; }
       const meta = [s.ticket && '票价 ' + s.ticket.split('（')[0], s.hours && '开放 ' + s.hours.split('（')[0], s.metro].filter(Boolean).join(' · ');
-      h += `<div class="stop"><span class="tm">${s.start}–${s.end}</span><span><b>${esc(s.name)}</b>${s.nav ? ` <a class="nav" href="${esc(s.nav)}" target="_blank" rel="noopener">导航</a>` : ''}${s.lng ? ` <button class="nav near" data-lng="${s.lng}" data-lat="${s.lat}" data-n="${esc(s.name)}">附近</button>` : ''}<span class="why">因为：${esc(s.reason)}</span>${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${s.transit_next ? `<span class="meta">↓ ${esc(s.transit_next)}</span>` : ''}</span></div>`;
+      h += `<div class="stop"><span class="tm">${s.start}–${s.end}</span><span><b>${esc(s.name)}</b>${s.nav ? ` <a class="nav" href="${esc(s.nav)}" target="_blank" rel="noopener">导航</a>` : ''}${s.lng ? ` <button class="nav near" data-lng="${s.lng}" data-lat="${s.lat}" data-n="${esc(s.name)}">附近</button>` : ''}<span class="why">因为：${esc(s.reason)}</span>${s.booking ? `<span class="meta bk">⚠️ 要提前预约</span>` : ''}${meta ? `<span class="meta">${esc(meta)}</span>` : ''}${s.transit_next ? `<span class="meta">↓ ${esc(s.transit_next)}</span>` : ''}</span></div>`;
     });
     if (foodRow && !foodDone) h += foodRow;
     const t = day.time_account, c = day.cost_account;
@@ -359,6 +394,16 @@ function renderItinerary(card, d, text){
   card.innerHTML = h;
   card.querySelectorAll('.dec-opt').forEach(b => b.onclick = () => itinerary(text, card, Object.assign({}, d.choices || {}, {[b.dataset.k]: b.dataset.l}), d.params));
   card.querySelectorAll('.near').forEach(b => b.onclick = () => toggleNearby(b));
+  card.querySelectorAll('.book').forEach(b => b.onclick = () => goBook(b));
+  const cal = card.querySelector('.cal');
+  if (cal) cal.onclick = async e => {   // 先探一下：行程单过期（服务重启）时提示重新生成，而不是整页跳到报错
+    e.preventDefault();
+    try{
+      const r = await fetch(cal.href);
+      if (!r.ok){ let m = '这张行程单过期了，重新生成一次再加日历。'; try{ m = (await r.json()).detail || m; }catch(_){} throw new Error(m); }
+      location.href = cal.href;         // 响应带 attachment，浏览器走下载/加日历，不离开当前页
+    }catch(err){ cal.insertAdjacentHTML('afterend', `<span class="err">${esc(err.message)}</span>`); }
+  };
   speak(d.summary || '');
 }
 
@@ -419,7 +464,7 @@ async function send(text){
   let bubble = addMsg('bot', '<span class="typing"></span>'); let acc = '';
   try{
     const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({messages: history})});
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok){ let m = 'HTTP ' + res.status; try{ const j = await res.json(); m = j.error || j.detail || m; }catch(_){} throw new Error(m); }
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
     while (true){
       const {value, done} = await reader.read(); if (done) break;

@@ -43,6 +43,10 @@ uv run uvicorn receptionist.app:app --port 8765
 - `POST /api/see`（multipart `image`，可选 `hint`）→ 识别卡 / 反问 / 不认识
 - `POST /api/itinerary`（`{"text": "...", "today": "2026-11-17"}`）→ 行程单；每站带 `nav`（高德导航链接）、`transit_next`（真实距离估算）、`time_account.route_km`
 - 识别卡上「保存打卡海报」：前端 canvas 把照片 + 讲解 + 文案 + 盖章合成一张图，不调模型
+- `GET /api/itinerary/{id}.ics` → 行程单的日历文件（每站一个日程，带地址、导航、提醒；要预约的站前一晚 20:00 提醒）。行程单返回里有 `ics`、`todo`（出发前要办的预约）、每站 `booking`
+- `POST /api/sticker`（`{"name": "黄鹤楼公园", "kind": "landmark"}`）→ Q 版打卡贴纸。只给手册里有的名字做，同名全站只生成一次并落盘缓存，每天新生成上限 `STICKER_DAILY_CAP`（默认 15）
+- 限流：调模型的接口单 IP 每分钟 10 次、每天 120 次，全站每天 2000 次；超了返回 429 和一句人话。可用 `RATE_LLM_PER_MIN` / `RATE_LLM_PER_DAY` / `RATE_GLOBAL_PER_DAY` 调，`RATE_DISABLED=1` 关闭
+- 上公网时来源 IP：请求头可伪造，所以默认只认直连地址。用 cloudflared 隧道时设 `TRUSTED_IP_HEADER=cf-connecting-ip`，服务只在请求来自本机隧道进程时读这个头；不设则隧道后所有人共用一个 IP 的额度。聊天单条 2000 字、最多 30 条，图片 5MB，hint 100 字。
 - `GET /api/nearby?lng=&lat=&cat=吃的|咖啡奶茶|便利店|厕所|药店&kw=臭豆腐` → 某站附近 600 米的店（高德周边搜索，按距离排；没配 AMAP_KEY 时返回空 + reason）
 - `GET /api/about` → SPU、SAIG、社区、怎么做出来的
 - `POST /api/chat`（SSE）→ 对话；`GET /api/plan`、`/api/search`、`/api/health` 调试用
@@ -117,6 +121,8 @@ PYTHONIOENCODING=utf-8 uv run python tests/selftest_four.py http://localhost:876
 - 不在武汉，演示用手册图模拟拍摄；拍一拍对手册没覆盖的店面只能按街区介绍。
 - 《武汉概览》统计口径为 2020 年；交通时长和餐饮费用是粗估并在界面标明。
 - 视觉识别偶有认错，低置信会反问；演示前跑一遍回归脚本。
+- 街景类（步行街、美食街、历史街区）画面里没有路牌文字时，视觉模型两次识别可能给出不同的街，所以改为反问"是这里吗"；普通巷子说不认识。回归 `PYTHONPATH=. uv run python tests/regression_see.py` 当前 16/16。
+- 预约入口不提供网址：手册只写了"官方公众号预约"，所以只复制搜索词并引导去微信搜，不编链接。
 - 行程排序：一天内按坐标最近邻排，时间账超预算先砍非必游、最省时间的站，空出的时间补近处短站（`backfilled`）。
 - 高德接口是国内直连，代码里已绕过 `HTTPS_PROXY`；但若本机开了 TUN/虚拟网卡模式的代理（DNS 解析到 198.18.x.x），要在代理里给 `restapi.amap.com` 加直连规则，否则周边搜索会报 URLError，界面会显示"周边搜索失败"而不是崩。
 - 模型/网络异常统一翻成人话（密钥无效、超时、限流），拍一拍失败返回"没看成"卡，行程单抽参失败按默认排并在 notes 里说明。

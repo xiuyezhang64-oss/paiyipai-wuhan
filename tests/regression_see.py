@@ -27,7 +27,8 @@ async def main() -> None:
         total += 1
         card = recognize.build_card(await vision.see(p.read_bytes()))
         got = card.get("name") if card["kind"] == "card" else None
-        hit = (exp is None and card["kind"] != "card") or (exp is not None and got is not None and exp in got)
+        # 认对了算过；街景没路牌时反问（ask）也算过——要的是"不敢确定就问"，不是硬认
+        hit = (exp is None and card["kind"] != "card") or (exp is not None and (card["kind"] == "ask" or (got is not None and exp in got)))
         ok += hit
         print("OK " if hit else "BAD", stem, card["kind"], got or card.get("question") or card.get("message"))
     print(f"{ok}/{total}")

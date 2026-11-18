@@ -28,6 +28,8 @@ FOOD_NOTES = {
     "排骨藕汤": "湖北人的家常汤，蔡甸莲藕粉糯，吉庆街和老字号都有。",
 }
 ASK_THRESHOLD = 0.6
+STREET_CATS = ("都市漫游", "美食街区", "商圈")   # 街景类：没有路牌文字时视觉模型分不清是哪条街
+GAP_REJECT = 0.15   # 首选候选不在手册、命中的候选置信度又低这么多 → 说不认识
 
 
 def _norm(s: str) -> str:
@@ -89,7 +91,40 @@ def _base(kind_type: str, name: str, conf: float) -> dict:
             "spots": [], "caption": "", "stamp": {"earned": False, "id": ""}, "source_pages": [], "related": []}
 
 
-def build_card(vr: VisionResult) -> dict:
+def _named_in(a: dict, text: str) -> bool:
+    """文字（OCR 或用户提示）里有没有出现这个景点的名字/别名。"""
+    t = _norm(text)
+    if not t:
+        return False
+    core = re.sub(r"(步行街|历史文化街区|美食街|民俗街|风景区|公园|博物馆)$", "", a["name"])
+    keys = {a["name"], core} | {k for k, v in ALIASES.items() if v == a["name"]}
+    return any(len(_norm(k)) >= 2 and _norm(k) in t for k in keys)
+
+
+def sticker_name(card: dict) -> str | None:
+    """这张卡能做贴纸时返回规范名（/api/see 下发按钮和 /api/sticker 白名单共用同一套名字），否则 None。"""
+    if card.get("kind") != "card":
+        return None
+    name, t = card.get("name") or "", card.get("type")
+    if t == "poster":
+        return name if name in POSTER_NAMES else None
+    if t == "landmark":
+        return name if any(a["name"] == name for a in get_kb().attractions) else None
+    if t == "relic":
+        return max((k for k in RELIC_HOME if k in name), key=len, default=None)
+    if t == "food":
+        return name if name in FOOD_NOTES else None
+    return None
+
+
+def sticker_names() -> set[str]:
+    return {a["name"] for a in get_kb().attractions} | set(RELIC_HOME) | set(FOOD_NOTES) | set(POSTER_NAMES)
+
+
+POSTER_NAMES = ("数命 SPU 社区", "SAIG 数命 SPU 国际 AI 大赛")
+
+
+def build_card(vr: VisionResult, hint: str = "") -> dict:
     poster_topic = detect_poster_topic(vr.ocr_text)
     if vr.type == "poster" or poster_topic:
         topic = poster_topic or "community"
@@ -126,14 +161,30 @@ def build_card(vr: VisionResult) -> dict:
 
     # landmark
     matched = []
-    for n, conf in vr.candidates:
+    for idx, (n, conf) in enumerate(vr.candidates):
         a, s = match_attraction(n)
         if a:
-            matched.append((a, s * conf))
+            matched.append((a, s * conf, idx, conf))
+    not_in_book = {"kind": "unknown", "message": f"看着像「{top_name}」，但手册里没有这个地方。你可以告诉我它在哪条街，我按街区给你介绍。"}
     if not matched:
-        return {"kind": "unknown", "message": f"看着像「{top_name}」，但手册里没有这个地方。你可以告诉我它在哪条街，我按街区给你介绍。"}
+        return not_in_book
     matched.sort(key=lambda x: -x[1])
-    a, conf = matched[0]
+    if hint and "都不是" in hint:
+        return {"kind": "unknown", "message": "好，那我就不乱猜了。你可以告诉我这是哪条街，我按街区给你介绍。"}
+    named = next((m for m in matched if _named_in(m[0], hint)), None) if hint else None
+    if named:   # 用户已经点名（反问后选了某一项，不一定是第一项）：以用户说的为准，不再反问
+        a, conf, idx, raw = named[0], max(named[1], ASK_THRESHOLD), 0, top_conf
+        matched = [named]
+    else:
+        a, conf, idx, raw = matched[0]
+    # 模型最有把握的那个名字手册里没有，只有靠后的低置信候选碰巧对上了景点：不能拿来当答案（普通巷子会被认成名胜）
+    if idx > 0 and top_conf - raw >= GAP_REJECT:
+        return not_in_book
+    # 街景类 + 画面里没有路牌文字 + 模型自己也给了别的候选：实测同一张图两次会认成不同的街，所以反问而不是硬认
+    if (a.get("category") in STREET_CATS and len(vr.candidates) > 1
+            and not _named_in(a, vr.ocr_text) and not _named_in(a, hint)):
+        opts = [a["name"]] + [m[0]["name"] for m in matched[1:2] if m[0]["name"] != a["name"]] + ["都不是"]
+        return {"kind": "ask", "question": f"这像是{a['name']}一带的街景，但我没看到路牌，不敢确定。是这里吗？", "options": opts}
     if conf < ASK_THRESHOLD and len(matched) > 1 and matched[1][1] > conf * 0.6:
         opts = [m[0]["name"] for m in matched[:2]]
         return {"kind": "ask", "question": f"这是{opts[0]}还是{opts[1]}？", "options": opts}
