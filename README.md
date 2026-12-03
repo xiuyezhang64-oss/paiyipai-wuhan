@@ -104,7 +104,7 @@ PYTHONIOENCODING=utf-8 uv run python tests/regression_see.py   # 真模型，需
 
 `receptionist/static/gen/` 下四张 AI 底图（蓝调时刻写实风，每张只调过一次 `gemini-3-pro-image-preview`，喂了手册实拍图作结构参考）：
 `kv_wuhan.png` 黄鹤楼+长江大桥、`bg_zhiminli.png` 智民里、`bg_jianghanguan.png` 江汉关、`bg_dawn_bridge.png` 清晨大桥。
-文字、徽标、"AI 生成示意图"标注全部由 `scripts/make_posters.py` 用 PIL 合成，输出 `poster_community.png`（拍一拍 → 社区卡）、`poster_saig.png`（→ SAIG 卡）、`poster_cover.png`（视频封面）、`poster_ending.png`（视频结尾）。改文案重跑脚本即可，不再花钱。生图入口是 `receptionist/imagegen.py`（`IMAGE_API_KEY`）。
+文字、徽标全部由 `scripts/make_posters.py` 用 PIL 合成，输出 `poster_community.png`（拍一拍 → 社区卡）、`poster_saig.png`（→ SAIG 卡）、`poster_cover.png`（视频封面）、`poster_ending.png`（视频结尾）。改文案重跑脚本即可，不再花钱。生图入口是 `receptionist/imagegen.py`（`IMAGE_API_KEY`）。
 
 ## 分工（见实施计划 Task 7 / 8）
 

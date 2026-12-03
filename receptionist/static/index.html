@@ -746,7 +746,6 @@ html[data-view=chat] .chatbar { display: flex; }
     <header class="hero">
       <img class="hero-img night" src="/static/gen/kv_wuhan.png" alt="">
       <img class="hero-img day" src="/static/gen/bg_dawn_bridge.png" alt="">
-      <span class="hero-cap">AI 生成示意图</span>
 
       <div class="hero-top">
         <div class="brand">
@@ -797,7 +796,6 @@ html[data-view=chat] .chatbar { display: flex; }
           <div class="ex-photo">
             <img src="/static/gen/kv_wuhan.png" alt="" loading="lazy">
             <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
-            <span class="cap">AI 生成示意图</span>
           </div>
           <div class="ex-body">
             <div class="ex-name">
@@ -1221,7 +1219,7 @@ async function makeSticker(card, d){
       if (j.error || !j.url) throw new Error(j.error || j.detail || '贴纸没画出来，稍后再试');
       d.sticker.ready = true; d.sticker.url = j.url;
     }
-    out.innerHTML = `<img src="${safeUrl(j.url)}" alt="Q 版贴纸"><div class="src">长按保存当表情，或 <a href="${safeUrl(j.url)}" download="hanxiaotun-${esc(d.name)}.png">下载</a> · AI 生成</div>`;
+    out.innerHTML = `<img src="${safeUrl(j.url)}" alt="Q 版贴纸"><div class="src">长按保存当表情，或 <a href="${safeUrl(j.url)}" download="hanxiaotun-${esc(d.name)}.png">下载</a></div>`;
     setBtn(btn, 'check', 'Q 版贴纸已领');
   }catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; btn.disabled = false; setBtn(btn, 'sticker', '再试一次'); }
 }

@@ -86,8 +86,6 @@ def compose(bg, title, subtitle, chips, bottom_big, bottom_small, out, fixture=T
     yb = center(d, yb, bottom_big, font(FONT_B, 42), WHITE, W)
     center(d, yb, bottom_small, font(FONT_R, 22), GOLD, W)
     badge(im, (W - 72) // 2, H - 240, size=72)  # 底部文字正上方居中，不和长标题打架
-    d = ImageDraw.Draw(im, "RGBA")
-    d.text((W - 190, H - 36), "AI 生成示意图", font=font(FONT_R, 18), fill=(255, 255, 255, 150))
     im.save(GEN / out, quality=92)
     if fixture:
         im.resize((448, 600)).save(ROOT / "tests" / "fixtures" / "images" / (pathlib.Path(out).stem + ".jpg"), quality=85)
